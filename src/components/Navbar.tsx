@@ -41,7 +41,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       id: 'officialForms' as NavTab,
       label: 'แบบฟอร์มเอกสาร (พร้อมพิมพ์)',
       icon: FileText,
-      badge: '10 แบบ',
+      badge: '21 แบบ',
       badgeColor: 'bg-rose-100 text-rose-800 border-rose-300 font-bold',
     },
     {

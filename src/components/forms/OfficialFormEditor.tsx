@@ -10,7 +10,8 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { OfficialFormId, OfficialFormsState } from '../../types/forms';
-import { numberToThaiBahtText } from '../../utils/thaiFormat';
+import { compressImageToDataUrl, numberToThaiBahtText } from '../../utils/thaiFormat';
+import { OfficialFormEditorPart2 } from './OfficialFormEditorPart2';
 
 interface OfficialFormEditorProps {
   formId: OfficialFormId;
@@ -36,19 +37,15 @@ export const OfficialFormEditor: React.FC<OfficialFormEditorProps> = ({
     'w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#0d2850]/20 focus:border-[#0d2850] transition';
   const labelCls = 'block text-xs font-semibold text-slate-700 mb-1';
 
-  const handlePhotoUpload = (index: number, file: File | undefined) => {
+  const handlePhotoUpload = async (index: number, file: File | undefined) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      if (!result) return;
-      onChange((prev) => {
-        const nextPhotos = [...prev.minutesPhotos];
-        nextPhotos[index] = { ...nextPhotos[index], dataUrl: result };
-        return { ...prev, minutesPhotos: nextPhotos };
-      });
-    };
-    reader.readAsDataURL(file);
+    const result = await compressImageToDataUrl(file);
+    if (!result) return;
+    onChange((prev) => {
+      const nextPhotos = [...prev.minutesPhotos];
+      nextPhotos[index] = { ...nextPhotos[index], dataUrl: result };
+      return { ...prev, minutesPhotos: nextPhotos };
+    });
   };
 
   const renderDocMetaFields = (
@@ -143,7 +140,7 @@ export const OfficialFormEditor: React.FC<OfficialFormEditorProps> = ({
         >
           <div>
             <h3 className="text-xs sm:text-sm font-bold text-[#0d2850]">
-              ข้อมูลหลักชมรม & โครงการ (ซิงค์อัตโนมัติทั้ง 10 แบบ)
+              ข้อมูลหลักชมรม & โครงการ (ซิงค์อัตโนมัติทั้ง 21 แบบ)
             </h3>
             <p className="text-[11px] text-slate-500">
               กรอกครั้งเดียว ระบบนำไปใส่ให้ทุกแบบฟอร์มโดยไม่ต้องพิมพ์ซ้ำ
@@ -215,7 +212,10 @@ export const OfficialFormEditor: React.FC<OfficialFormEditorProps> = ({
               </div>
             </div>
 
-            {(formId === 'memo-plan' || formId === 'meeting-minutes') && (
+            {(formId === 'memo-plan' ||
+              formId === 'meeting-minutes' ||
+              formId === 'aft-21' ||
+              formId === 'participants-report') && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {formId === 'memo-plan' && (
                   <>
@@ -249,6 +249,30 @@ export const OfficialFormEditor: React.FC<OfficialFormEditorProps> = ({
                       placeholder="ชื่อ-สกุล เลขานุการชมรม"
                       value={data.clubSecretaryName}
                       onChange={(e) => setField('clubSecretaryName', e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                )}
+                {formId === 'aft-21' && (
+                  <div>
+                    <label className={labelCls}>เหรัญญิกชมรมวิชาชีพ (ผู้บันทึก)</label>
+                    <input
+                      type="text"
+                      placeholder="ชื่อ-สกุล เหรัญญิกชมรม"
+                      value={data.clubTreasurerName}
+                      onChange={(e) => setField('clubTreasurerName', e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                )}
+                {formId === 'participants-report' && (
+                  <div>
+                    <label className={labelCls}>นายทะเบียนชมรมวิชาชีพฯ</label>
+                    <input
+                      type="text"
+                      placeholder="ชื่อ-สกุล นายทะเบียนชมรม"
+                      value={data.clubRegistrarName}
+                      onChange={(e) => setField('clubRegistrarName', e.target.value)}
                       className={inputCls}
                     />
                   </div>
@@ -1100,6 +1124,27 @@ export const OfficialFormEditor: React.FC<OfficialFormEditorProps> = ({
               </div>
             )}
           </div>
+        )}
+
+        {/* FORMS 11-21 */}
+        {(formId === 'aft-20' ||
+          formId === 'aft-21' ||
+          formId === 'pr-memo-photos' ||
+          formId === 'schedule' ||
+          formId === 'activity-photos' ||
+          formId === 'participants-report' ||
+          formId === 'satisfaction-survey' ||
+          formId === 'satisfaction-summary' ||
+          formId === 'memo-project-report' ||
+          formId === 'work-result-report' ||
+          formId === 'pdca-dividers') && (
+          <OfficialFormEditorPart2
+            formId={formId}
+            data={data}
+            onChange={onChange}
+            inputCls={inputCls}
+            labelCls={labelCls}
+          />
         )}
       </div>
 

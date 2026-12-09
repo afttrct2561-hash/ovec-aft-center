@@ -62,3 +62,64 @@ export function numberToThaiBahtText(amountInput: string | number): string {
   }
   return out;
 }
+
+export function calcPercent(partInput: string | number, totalInput: string | number, decimals = 2): string {
+  const part = Number(String(partInput).replace(/,/g, '').trim());
+  const total = Number(String(totalInput).replace(/,/g, '').trim());
+  if (!total || isNaN(part) || isNaN(total) || total <= 0) return '';
+  return ((part / total) * 100).toFixed(decimals);
+}
+
+export function interpretSatisfactionMean(meanInput: string | number): string {
+  const val = Number(String(meanInput).trim());
+  if (String(meanInput).trim() === '' || isNaN(val)) return '';
+  if (val >= 4.51) return 'มากที่สุด';
+  if (val >= 3.51) return 'มาก';
+  if (val >= 2.51) return 'ปานกลาง';
+  if (val >= 1.51) return 'น้อย';
+  if (val >= 1.0) return 'น้อยที่สุด';
+  return '';
+}
+
+export function compressImageToDataUrl(file: File, maxDim = 1000, quality = 0.78): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const raw = typeof reader.result === 'string' ? reader.result : '';
+      if (!raw) {
+        resolve('');
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(raw);
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = () => resolve(raw);
+      img.src = raw;
+    };
+    reader.onerror = () => resolve('');
+    reader.readAsDataURL(file);
+  });
+}
+

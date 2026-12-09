@@ -8,6 +8,7 @@ import {
   MemoHeader,
   SignatureBlock,
 } from './FormPrintPrimitives';
+import { OfficialFormPagesPart2 } from './OfficialFormPagesPart2';
 
 interface OfficialFormPagesProps {
   formId: OfficialFormId;
@@ -1067,6 +1068,25 @@ export const OfficialFormPages: React.FC<OfficialFormPagesProps> = ({ formId, da
         </div>
       </div>
     );
+  }
+
+  // =========================================================
+  // FORMS 11-21 (PDCA Step 2 Execution & Budget, Step 3 Eval, Step 4 Report, Covers)
+  // =========================================================
+  if (
+    formId === 'aft-20' ||
+    formId === 'aft-21' ||
+    formId === 'pr-memo-photos' ||
+    formId === 'schedule' ||
+    formId === 'activity-photos' ||
+    formId === 'participants-report' ||
+    formId === 'satisfaction-survey' ||
+    formId === 'satisfaction-summary' ||
+    formId === 'memo-project-report' ||
+    formId === 'work-result-report' ||
+    formId === 'pdca-dividers'
+  ) {
+    return <OfficialFormPagesPart2 formId={formId} data={data} />;
   }
 
   // =========================================================

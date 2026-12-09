@@ -13,6 +13,7 @@ import {
 import {
   DEFAULT_OFFICIAL_FORMS_STATE,
   OFFICIAL_FORMS_LIST,
+  OfficialFormCategory,
   OfficialFormId,
   OfficialFormsState,
 } from '../types/forms';
@@ -26,6 +27,15 @@ interface OfficialFormsViewProps {
   onUpdateFormsData: (updater: (prev: OfficialFormsState) => OfficialFormsState) => void;
 }
 
+const CATEGORIES: { id: OfficialFormCategory; shortLabel: string; label: string }[] = [
+  { id: 'approval', shortLabel: 'P1. ขออนุมัติแผน/โครงการ', label: '1. ขออนุมัติแผนและโครงการ (๑.๑)' },
+  { id: 'committee', shortLabel: 'P2. แต่งตั้งคณะกรรมการ', label: '2. คำสั่งแต่งตั้งคณะกรรมการ (๑.๒)' },
+  { id: 'meeting', shortLabel: 'P3. ประชุมชมรม (5 แบบ)', label: '3. เอกสารการประชุมชมรม (๑.๓)' },
+  { id: 'execution_budget', shortLabel: 'D. ดำเนินงาน & การเงิน (6 แบบ)', label: '4. การดำเนินงานและงบประมาณ (๒.๑–๒.๕)' },
+  { id: 'evaluation_report', shortLabel: 'C-A. ประเมินผล & รายงาน (4 แบบ)', label: '5. ประเมินผลและรายงานผล (๓–๔)' },
+  { id: 'pdca_covers', shortLabel: 'ปก / ใบคั่น PDCA', label: '6. ปกและใบคั่นแบ่งหมวดเอกสาร PDCA' },
+];
+
 export const OfficialFormsView: React.FC<OfficialFormsViewProps> = ({
   selectedFormId,
   onSelectFormId,
@@ -38,11 +48,26 @@ export const OfficialFormsView: React.FC<OfficialFormsViewProps> = ({
   const activeMeta =
     OFFICIAL_FORMS_LIST.find((f) => f.id === selectedFormId) || OFFICIAL_FORMS_LIST[0];
 
-  const categories: { id: 'approval' | 'committee' | 'meeting'; label: string }[] = [
-    { id: 'approval', label: '1. ขออนุมัติแผนและโครงการ' },
-    { id: 'committee', label: '2. แต่งตั้งคณะกรรมการ' },
-    { id: 'meeting', label: '3. เอกสารการประชุมชมรม' },
-  ];
+  const activeCategory: OfficialFormCategory = activeMeta.category;
+  const activeCategoryForms = OFFICIAL_FORMS_LIST.filter((f) => f.category === activeCategory);
+
+  const getDynamicPagesCount = (): number => {
+    if (selectedFormId === 'activity-photos') {
+      const slots = Math.min(10, Math.max(2, formsData.activityPhotosCount || 10));
+      return Math.ceil(slots / 2);
+    }
+    if (selectedFormId === 'pdca-dividers') {
+      const f = formsData.pdcaDividerFilter || 'all';
+      if (f === 'p1') return 4;
+      if (f === 'p2') return 6;
+      if (f === 'p3') return 3;
+      if (f === 'p4') return 2;
+      return 15;
+    }
+    return activeMeta.pagesCount;
+  };
+
+  const displayPagesCount = getDynamicPagesCount();
 
   const handleLoadSample = () => {
     onUpdateFormsData((prev) => ({
@@ -54,6 +79,8 @@ export const OfficialFormsView: React.FC<OfficialFormsViewProps> = ({
       departmentHeadName: 'นายพิชัย รัตนากร',
       aftAdvisorName: 'นายอนันต์ วัฒนชัย',
       clubSecretaryName: 'นางสาวปวันรัตน์ แก้วมณี',
+      clubTreasurerName: 'นางสาวศศิวิมล บุญมี',
+      clubRegistrarName: 'นายสิรวิชญ์ แสงทอง',
       aftPresidentName: 'นายธนกฤต วงศ์สวัสดิ์',
 
       planDocNo: 'อวท. ๐๑/๒๕๖๙',
@@ -153,6 +180,78 @@ export const OfficialFormsView: React.FC<OfficialFormsViewProps> = ({
       minutesAgenda4: 'ที่ประชุมพิจารณากำหนดวันจัดโครงการเป็นวันที่ 29 พฤษภาคม 2569 และแบ่งฝ่ายรับผิดชอบตามคำสั่งแต่งตั้ง',
       minutesAgenda4Decision: 'เห็นชอบ',
       minutesAgenda5: 'นัดหมายคณะกรรมการฝ่ายสถานที่เตรียมห้องประชุมล่วงหน้า 1 วัน',
+
+      // Batch 2 sample values
+      aft20DateDay: '20',
+      aft20DateMonth: 'พฤษภาคม',
+      aft20DateYear: '2569',
+      aft20ApprovedTotal: '15000',
+      aft20ApprovedTotalText: 'หนึ่งหมื่นห้าพัน',
+      aft20PlanNo: '1',
+      aft20RequestAmount: '8500',
+      aft20RequestAmountText: 'แปดพันห้าร้อย',
+
+      aft21Rows: [
+        { id: 'c1', group: 'compensation', order: '1', item: 'ค่าตอบแทนวิทยากรบรรยายเชิงปฏิบัติการ (6 ชม.)', qtyBaht: '3600', qtySatang: '00', unitPrice: '600', totalAmount: '3600', remark: '1 ท่าน' },
+        { id: 'c2', group: 'compensation', order: '2', item: '', qtyBaht: '', qtySatang: '', unitPrice: '', totalAmount: '', remark: '' },
+        { id: 'o1', group: 'operating', order: '1', item: 'ค่าอาหารกลางวันผู้เข้าร่วมอบรมและคณะทำงาน', qtyBaht: '3000', qtySatang: '00', unitPrice: '60', totalAmount: '3000', remark: '50 ชุด' },
+        { id: 'o2', group: 'operating', order: '2', item: 'ค่าอาหารว่างและเครื่องดื่ม (เช้า-บ่าย)', qtyBaht: '1250', qtySatang: '00', unitPrice: '25', totalAmount: '1250', remark: '50 ชุด' },
+        { id: 'm1', group: 'material', order: '1', item: 'ค่าวัสดุอุปกรณ์ประกอบการอบรมและเอกสารคู่มือ', qtyBaht: '650', qtySatang: '00', unitPrice: '650', totalAmount: '650', remark: 'เหมาจ่าย' },
+        { id: 'm2', group: 'material', order: '2', item: '', qtyBaht: '', qtySatang: '', unitPrice: '', totalAmount: '', remark: '' },
+      ],
+
+      prDocNo: 'อวท. ๐๗/๒๕๖๙',
+      prDocDate: '๒๑ พฤษภาคม ๒๕๖๙',
+
+      scheduleRows: [
+        { id: 'sch1', time: '08.30 น.', detail: '- ลงทะเบียน คณะกรรมการดำเนินงานและผู้เข้าร่วมอบรม' },
+        { id: 'sch2', time: '09.00 น.', detail: '- พิธีเปิดโครงการ โดยผู้อำนวยการวิทยาลัยฯ' },
+        { id: 'sch3', time: '09.30 น.', detail: '- บรรยายหัวข้อ ทักษะดิจิทัลและการประยุกต์ใช้ในสถานประกอบการ' },
+        { id: 'sch4', time: '11.30 น.', detail: '- รับประทานอาหารกลางวัน' },
+        { id: 'sch5', time: '12.30 น.', detail: '- กิจกรรมฝึกปฏิบัติเชิงปฏิบัติการ (Workshop) แบ่งกลุ่มย่อย' },
+        { id: 'sch6', time: '16.00 น.', detail: '- นำเสนอผลงานและสรุปผลการเรียนรู้' },
+        { id: 'sch7', time: '17.00 น.', detail: '- ทำแบบสอบถามความพึงพอใจ' },
+        { id: 'sch8', time: '17.30 น.', detail: '- พิธีปิดโครงการ' },
+      ],
+      scheduleNote: 'กำหนดการอาจมีการเปลี่ยนแปลงได้ตามความเหมาะสม',
+
+      participantsDateText: '29 พฤษภาคม 2569',
+      participantsTargetCount: '50',
+      participantsActualCount: '48',
+      participantsTargetPercent: '100',
+
+      evalPopulation: '50',
+      evalSample: '48',
+      evalDistributed: '48',
+      evalReturned: '45',
+      evalMaleCount: '28',
+      evalFemaleCount: '17',
+      evalAge15_20: '32',
+      evalAge21_25: '11',
+      evalAge26Plus: '2',
+      evalEduVocCert: '26',
+      evalEduHighVoc: '17',
+      evalEduBachelor: '2',
+      evalEduMaster: '0',
+      evalEduOther: '0',
+      evalOverallScoreSum: '1602',
+      evalOverallMean: '4.45',
+      evalOverallSD: '0.52',
+      evalStatItems: [
+        { id: 'st1', section: 'objective', no: '1', label: 'เพื่อพัฒนาทักษะด้านเทคโนโลยีสารสนเทศแก่นักเรียน นักศึกษา', mean: '4.56', sd: '0.50' },
+        { id: 'st2', section: 'objective', no: '2', label: 'เพื่อฝึกการทำงานเป็นทีมและภาวะผู้นำตามแนวทาง อวท.', mean: '4.48', sd: '0.54' },
+        { id: 'st3', section: 'objective', no: '3', label: 'เพื่อเตรียมความพร้อมผู้เรียนก่อนออกฝึกประสบการณ์วิชาชีพ', mean: '4.42', sd: '0.51' },
+        { id: 'st4', section: 'activity', no: '1', label: 'สถานที่จัดกิจกรรม', mean: '4.62', sd: '0.49' },
+        { id: 'st5', section: 'activity', no: '2', label: 'ระยะเวลาในการจัดกิจกรรม', mean: '4.31', sd: '0.58' },
+        { id: 'st6', section: 'activity', no: '3', label: 'รูปแบบวิธีการในการจัดกิจกรรมมีความเหมาะสม', mean: '4.44', sd: '0.53' },
+        { id: 'st7', section: 'activity', no: '4', label: 'การประชาสัมพันธ์โครงการ', mean: '4.24', sd: '0.61' },
+        { id: 'st8', section: 'other', no: '1', label: 'โครงการนี้มีประโยชน์ควรดำเนินการต่อไป', mean: '4.53', sd: '0.50' },
+      ],
+      evalNextSuggestion: 'ควรเพิ่มระยะเวลาในการฝึกปฏิบัติและจัดอบรมหัวข้อเฉพาะทางเพิ่มเติมในภาคเรียนถัดไป',
+
+      projReportDocNo: 'อวท. ๐๘/๒๕๖๙',
+      projReportDocDate: '๕ มิถุนายน ๒๕๖๙',
+      workSuggestions: 'ควรจัดโครงการอย่างต่อเนื่องในปีการศึกษาถัดไป และเพิ่มชั่วโมงฝึกปฏิบัติ',
     }));
   };
 
@@ -164,7 +263,7 @@ export const OfficialFormsView: React.FC<OfficialFormsViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Top Banner & Form Selector */}
+      {/* Top Banner & Clean PDCA Stage Selector */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4 font-['Prompt',sans-serif]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
@@ -177,7 +276,7 @@ export const OfficialFormsView: React.FC<OfficialFormsViewProps> = ({
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
                 รองรับฟอนต์ <span className="font-semibold text-slate-700">TH Sarabun PSK</span> และ{' '}
-                <span className="font-semibold text-slate-700">TH Sarabun IT๙</span> ครบทั้ง 10 แบบฟอร์ม กรอกข้อมูลแล้วสั่งพิมพ์หรือบันทึกเป็น PDF ได้ทันที
+                <span className="font-semibold text-slate-700">TH Sarabun IT๙</span> ครบชุด PDCA ทั้ง 21 แบบฟอร์ม กรอกข้อมูลแล้วสั่งพิมพ์เป็นเล่มได้ทันที
               </p>
             </div>
           </div>
@@ -229,39 +328,63 @@ export const OfficialFormsView: React.FC<OfficialFormsViewProps> = ({
           </div>
         </div>
 
-        {/* 10 Form Tabs grouped by category */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
-          {categories.map((cat) => (
-            <div key={cat.id} className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
-              <div className="text-[11px] font-bold text-[#800020] px-1">{cat.label}</div>
-              <div className="space-y-1">
-                {OFFICIAL_FORMS_LIST.filter((f) => f.category === cat.id).map((form) => {
-                  const active = form.id === selectedFormId;
-                  return (
-                    <button
-                      key={form.id}
-                      type="button"
-                      onClick={() => onSelectFormId(form.id)}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition flex items-center justify-between gap-2 cursor-pointer ${
-                        active
-                          ? 'bg-[#0d2850] text-white font-semibold shadow-2xs'
-                          : 'bg-white text-slate-700 hover:bg-blue-50 border border-slate-200'
+        {/* Clean Step 1: PDCA Category Pills (6 tidy stage tabs) */}
+        <div className="pt-2 border-t border-slate-100 space-y-2.5">
+          <div className="flex flex-wrap gap-1.5">
+            {CATEGORIES.map((cat) => {
+              const isCatActive = cat.id === activeCategory;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    const first = OFFICIAL_FORMS_LIST.find((f) => f.category === cat.id);
+                    if (first) onSelectFormId(first.id);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer border ${
+                    isCatActive
+                      ? 'bg-[#800020] text-white border-[#800020] shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {cat.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Step 2: Only the forms inside the selected PDCA stage */}
+          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div className="text-[11px] font-bold text-[#0d2850] mb-2">
+              {CATEGORIES.find((c) => c.id === activeCategory)?.label}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {activeCategoryForms.map((form) => {
+                const active = form.id === selectedFormId;
+                return (
+                  <button
+                    key={form.id}
+                    type="button"
+                    onClick={() => onSelectFormId(form.id)}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs transition flex items-center justify-between gap-2 cursor-pointer ${
+                      active
+                        ? 'bg-[#0d2850] text-white font-semibold shadow-xs'
+                        : 'bg-white text-slate-700 hover:bg-blue-50 border border-slate-200'
+                    }`}
+                  >
+                    <span className="truncate">{form.shortTitle}</span>
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded shrink-0 ${
+                        active ? 'bg-amber-400 text-[#0d2850] font-bold' : 'bg-slate-100 text-slate-500'
                       }`}
                     >
-                      <span className="truncate">{form.shortTitle}</span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded shrink-0 ${
-                          active ? 'bg-amber-400 text-[#0d2850] font-bold' : 'bg-slate-100 text-slate-500'
-                        }`}
-                      >
-                        {form.pagesCount} หน้า
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                      {active ? displayPagesCount : form.pagesCount} หน้า
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          ))}
+          </div>
         </div>
       </div>
 
@@ -285,7 +408,7 @@ export const OfficialFormsView: React.FC<OfficialFormsViewProps> = ({
                 ตัวอย่างก่อนพิมพ์ (ขนาด A4 จริง): {activeMeta.title}
               </span>
               <span className="text-[11px] text-slate-300">
-                จำนวน {activeMeta.pagesCount} หน้า • พิมพ์แล้วข้อมูลจะตรงกับต้นฉบับ PDF
+                จำนวน {displayPagesCount} หน้า • พิมพ์แล้วข้อมูลจะตรงกับต้นฉบับ PDF
               </span>
             </div>
 
@@ -324,7 +447,7 @@ export const OfficialFormsView: React.FC<OfficialFormsViewProps> = ({
               style={{
                 transform: `scale(${zoom})`,
                 transformOrigin: 'top center',
-                marginBottom: `calc((${zoom} - 1) * ${activeMeta.pagesCount * 297}mm)`,
+                marginBottom: `calc((${zoom} - 1) * ${displayPagesCount * 297}mm)`,
               }}
               className="space-y-6"
             >
@@ -341,7 +464,7 @@ export const OfficialFormsView: React.FC<OfficialFormsViewProps> = ({
         <div className="fixed inset-0 z-50 bg-slate-900/90 backdrop-blur-xs flex flex-col">
           <div className="px-5 py-3 bg-slate-950 text-white flex items-center justify-between border-b border-slate-700 font-['Prompt',sans-serif]">
             <span className="text-sm font-bold text-amber-300 truncate">
-              {activeMeta.title} ({activeMeta.pagesCount} หน้า A4)
+              {activeMeta.title} ({displayPagesCount} หน้า A4)
             </span>
             <div className="flex items-center gap-2">
               <button

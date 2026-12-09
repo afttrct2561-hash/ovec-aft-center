@@ -115,7 +115,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ระบบบริหารจัดการ อวท.
           </div>
 
-          {/* 1.5 แบบฟอร์มเอกสารพร้อมพิมพ์ (10 แบบ) */}
+          {/* 1.5 แบบฟอร์มเอกสารพร้อมพิมพ์ (21 แบบ) */}
           <button
             onClick={() => handleNav('officialForms')}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-md font-medium transition cursor-pointer ${
@@ -129,7 +129,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span className="truncate">กรอกแบบฟอร์มพร้อมพิมพ์</span>
             </div>
             <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-800 font-bold shrink-0">
-              10
+              21
             </span>
           </button>
 
