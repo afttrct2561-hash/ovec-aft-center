@@ -10,9 +10,12 @@ import {
   FileCheck, 
   X,
   FileSpreadsheet,
-  Info
+  Info,
+  Loader2,
+  ExternalLink
 } from 'lucide-react';
 import { UploadedFileRecord } from '../types';
+import { uploadPDFToGAS } from '../services/gasService';
 
 interface FileUploadViewProps {
   subId: string;
@@ -33,6 +36,7 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<boolean>(false);
+  const [isUploading, setIsUploading] = useState<boolean>(false);
   const [previewModalFile, setPreviewModalFile] = useState<UploadedFileRecord | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -91,9 +95,22 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   };
 
-  const handleSaveUpload = () => {
+  const handleSaveUpload = async () => {
     if (!selectedFile) {
       setUploadError('กรุณาเลือกไฟล์เอกสารก่อนบันทึกการ Upload');
+      return;
+    }
+
+    const uploaderName = 'นางสาวปิยมาศ ธรรมหลวง (ผู้บริหาร / เจ้าหน้าที่)';
+    setUploadError(null);
+    setUploadSuccess(false);
+    setIsUploading(true);
+
+    const gasResult = await uploadPDFToGAS(selectedFile, subId, uploaderName);
+    setIsUploading(false);
+
+    if (!gasResult.success) {
+      setUploadError(`อัปโหลดไปยัง Google Drive ไม่สำเร็จ: ${gasResult.error || 'กรุณาตรวจสอบการตั้งค่า Google Apps Script'}`);
       return;
     }
 
@@ -110,8 +127,10 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
         hour: '2-digit',
         minute: '2-digit',
       }),
-      uploader: 'นางสาวปิยมาศ ธรรมหลวง (ผู้บริหาร / เจ้าหน้าที่)',
+      uploader: uploaderName,
       status: 'รอการตรวจสอบ',
+      driveUrl: gasResult.fileUrl,
+      fileDataUrl: gasResult.fileUrl,
     };
 
     onUploadFile(newRecord);
@@ -123,7 +142,7 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
 
     setTimeout(() => {
       setUploadSuccess(false);
-    }, 4000);
+    }, 5000);
   };
 
   return (
@@ -241,7 +260,7 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
         {uploadSuccess && (
           <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-            <span>บันทึกการ Upload ไฟล์เอกสารเรียบร้อยแล้ว และเพิ่มลงในตารางระบบเรียบร้อย</span>
+            <span>บันทึกและอัปโหลดไฟล์ไปยัง Google Drive / Google Sheets เรียบร้อยแล้ว</span>
           </div>
         )}
 
@@ -249,11 +268,11 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
         <div className="flex items-center justify-between pt-2">
           <div className="text-xs text-slate-500 hidden sm:flex items-center gap-1.5">
             <Info className="w-4 h-4 text-blue-500" />
-            <span>เอกสารที่อัปโหลดจะถูกส่งไปยังคณะกรรมการตรวจสอบ อวท.</span>
+            <span>เอกสารที่อัปโหลดจะถูกส่งไปยัง Google Drive และคณะกรรมการตรวจสอบ อวท.</span>
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-            {selectedFile && (
+            {selectedFile && !isUploading && (
               <button
                 type="button"
                 onClick={() => {
@@ -269,15 +288,24 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
             <button
               type="button"
               onClick={handleSaveUpload}
-              disabled={!selectedFile}
-              className={`inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition shadow-xs cursor-pointer ${
-                selectedFile
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white'
+              disabled={!selectedFile || isUploading}
+              className={`inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition shadow-xs ${
+                selectedFile && !isUploading
+                  ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
                   : 'bg-slate-200 text-slate-400 cursor-not-allowed'
               }`}
             >
-              <FileCheck className="w-4 h-4" />
-              <span>บันทึกการ Upload ไฟล์</span>
+              {isUploading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>กำลังอัปโหลดไป Google Drive...</span>
+                </>
+              ) : (
+                <>
+                  <FileCheck className="w-4 h-4" />
+                  <span>บันทึกการ Upload ไฟล์</span>
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -365,17 +393,24 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-                        <a
-                          href="#download"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            alert(`กำลังเตรียมดาวน์โหลดไฟล์: ${file.fileName}`);
-                          }}
-                          className="p-1.5 text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition cursor-pointer"
-                          title="ดาวน์โหลดไฟล์"
-                        >
-                          <Download className="w-4 h-4" />
-                        </a>
+                        {(file.driveUrl || file.fileDataUrl) ? (
+                          <a
+                            href={file.driveUrl || file.fileDataUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-1.5 text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition cursor-pointer"
+                            title="เปิด / ดาวน์โหลดจาก Google Drive"
+                          >
+                            <Download className="w-4 h-4" />
+                          </a>
+                        ) : (
+                          <span
+                            className="p-1.5 text-slate-300 cursor-not-allowed"
+                            title="ไฟล์ตัวอย่าง (ยังไม่มีลิงก์ Google Drive)"
+                          >
+                            <Download className="w-4 h-4" />
+                          </span>
+                        )}
                         <button
                           onClick={() => {
                             if (confirm(`ต้องการลบไฟล์ "${file.fileName}" ใช่หรือไม่?`)) {
@@ -453,6 +488,17 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
             </div>
 
             <div className="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3">
+              {(previewModalFile.driveUrl || previewModalFile.fileDataUrl) && (
+                <a
+                  href={previewModalFile.driveUrl || previewModalFile.fileDataUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>เปิดไฟล์ใน Google Drive</span>
+                </a>
+              )}
               <button
                 onClick={() => setPreviewModalFile(null)}
                 className="px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200 rounded-lg transition cursor-pointer"

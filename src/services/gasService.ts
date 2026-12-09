@@ -41,14 +41,26 @@ export async function uploadPDFToGAS(file: File, subId: string, uploader: string
       },
     });
 
-    const result = await response.json();
+    const text = await response.text();
+    let result: any = {};
+    try {
+      result = JSON.parse(text);
+    } catch {
+      return {
+        success: false,
+        error: response.ok
+          ? 'รูปแบบการตอบกลับจาก Google Apps Script ไม่ถูกต้อง'
+          : `เชื่อมต่อ Google Apps Script ไม่สำเร็จ (HTTP ${response.status})`,
+      };
+    }
+
     if (result.status === 'success') {
       return { success: true, fileUrl: result.fileUrl };
     } else {
       return { success: false, error: result.message || 'Unknown error' };
     }
   } catch (err: any) {
-    return { success: false, error: err.toString() };
+    return { success: false, error: err?.message || err.toString() };
   }
 }
 

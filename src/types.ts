@@ -137,6 +137,7 @@ export interface UploadedFileRecord {
   uploader: string;
   status: 'อนุมัติแล้ว' | 'รอการตรวจสอบ' | 'ต้องแก้ไข';
   fileDataUrl?: string;
+  driveUrl?: string;
   notes?: string;
 }
 
