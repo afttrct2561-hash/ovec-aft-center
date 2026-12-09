@@ -53,7 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="relative shrink-0">
             <div className="w-11 h-11 rounded-full overflow-hidden bg-white p-0.5 shadow-md border-2 border-amber-400 flex items-center justify-center">
               <img
-                src="/assets/aistudio/Logo_e1f22572.jpg"
+                src={`${import.meta.env.BASE_URL}assets/aistudio/Logo_e1f22572.jpg`}
                 alt="ตราสัญลักษณ์ วทอ.ตากสินระยอง"
                 className="w-full h-full object-contain rounded-full"
               />

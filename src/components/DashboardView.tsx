@@ -68,7 +68,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {/* Official College Emblem in Hero */}
             <div className="shrink-0 hidden md:flex flex-col items-center p-3 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 shadow-lg text-center">
               <img
-                src="/assets/aistudio/Logo_e1f22572.jpg"
+                src={`${import.meta.env.BASE_URL}assets/aistudio/Logo_e1f22572.jpg`}
                 alt="ตราสัญลักษณ์ วทอ.ตากสินระยอง"
                 className="w-20 h-20 object-contain rounded-full bg-white p-1 shadow-md border-2 border-amber-400"
               />

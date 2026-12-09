@@ -523,7 +523,7 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-3 text-center md:text-left">
           <div className="flex items-center gap-3">
             <img
-              src="/assets/aistudio/Logo_e1f22572.jpg"
+              src={`${import.meta.env.BASE_URL}assets/aistudio/Logo_e1f22572.jpg`}
               alt="ตราสัญลักษณ์ วทอ.ตากสินระยอง"
               className="w-9 h-9 object-contain rounded-full bg-white p-0.5 border-2 border-amber-400 shrink-0 hidden sm:block"
             />

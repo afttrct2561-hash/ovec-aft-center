@@ -75,7 +75,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-10 h-10 rounded-full overflow-hidden bg-white p-0.5 border border-slate-200 shrink-0 shadow-xs">
                 <img
-                  src="/assets/aistudio/Logo_e1f22572.jpg"
+                  src={`${import.meta.env.BASE_URL}assets/aistudio/Logo_e1f22572.jpg`}
                   alt="วทอ.ตากสินระยอง"
                   className="w-full h-full object-contain rounded-full"
                 />
@@ -303,7 +303,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Sidebar Footer with Logo and Institution badge */}
         <div className="p-3 border-t border-slate-200 bg-slate-50/80 flex items-center gap-2 text-xs">
           <img
-            src="/assets/aistudio/Logo_e1f22572.jpg"
+            src={`${import.meta.env.BASE_URL}assets/aistudio/Logo_e1f22572.jpg`}
             alt="โลโก้ วทอ.ตากสินระยอง"
             className="w-7 h-7 object-contain rounded-full border border-slate-200"
           />

@@ -125,7 +125,7 @@ export const EvalHistoryView: React.FC = () => {
         <div className="bg-gradient-to-b from-amber-50/50 via-white to-amber-50/30 border-2 border-amber-300 rounded-xl p-8 text-center relative overflow-hidden shadow-inner max-w-3xl mx-auto">
           <div className="w-16 h-16 rounded-full overflow-hidden bg-white p-0.5 shadow-md border-2 border-amber-400 mx-auto mb-3 flex items-center justify-center">
             <img
-              src="/assets/aistudio/Logo_e1f22572.jpg"
+              src={`${import.meta.env.BASE_URL}assets/aistudio/Logo_e1f22572.jpg`}
               alt="ตราสัญลักษณ์ วทอ.ตากสินระยอง"
               className="w-full h-full object-contain rounded-full"
             />

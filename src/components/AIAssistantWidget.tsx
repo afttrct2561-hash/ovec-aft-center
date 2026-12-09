@@ -180,7 +180,7 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({
           {/* Logo with pulse ring */}
           <div className="relative w-8 h-8 rounded-full overflow-hidden bg-white p-0.5 shrink-0 shadow-inner">
             <img
-              src="/assets/aistudio/Logo_e1f22572.jpg"
+              src={`${import.meta.env.BASE_URL}assets/aistudio/Logo_e1f22572.jpg`}
               alt="ตราสัญลักษณ์ วทอ.ตากสินระยอง"
               className="w-full h-full object-contain rounded-full"
             />
@@ -214,7 +214,7 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-full bg-white p-0.5 shadow-md shrink-0">
                 <img
-                  src="/assets/aistudio/Logo_e1f22572.jpg"
+                  src={`${import.meta.env.BASE_URL}assets/aistudio/Logo_e1f22572.jpg`}
                   alt="วทอ.ตากสินระยอง"
                   className="w-full h-full object-contain rounded-full"
                 />

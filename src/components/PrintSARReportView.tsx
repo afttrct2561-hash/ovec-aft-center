@@ -84,7 +84,7 @@ export const PrintSARReportView: React.FC<PrintSARReportViewProps> = ({
           {/* Emblem representation */}
           <div className="w-24 h-24 mx-auto mb-2 flex flex-col items-center justify-center">
             <img
-              src="/assets/aistudio/Logo_e1f22572.jpg"
+              src={`${import.meta.env.BASE_URL}assets/aistudio/Logo_e1f22572.jpg`}
               alt="ตราสัญลักษณ์ วทอ.ตากสินระยอง"
               className="w-20 h-20 object-contain rounded-full border border-black/40 p-0.5"
             />
