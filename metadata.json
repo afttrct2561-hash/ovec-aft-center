@@ -1,0 +1,6 @@
+{
+  "name": "ระบบบริหารจัดการ อวท.",
+  "description": "ระบบบริหารจัดการองค์การนักวิชาชีพในอนาคตแห่งประเทศไทย (อวท.) วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,193 @@
+import React, { useState } from 'react';
+import { 
+  Award, 
+  Trophy, 
+  Medal, 
+  Calendar, 
+  UserCheck, 
+  CheckCircle2, 
+  Sparkles, 
+  FileText, 
+  ChevronRight,
+  Download
+} from 'lucide-react';
+import { HISTORICAL_EVALUATIONS } from '../data/mockData';
+import { HistoricalEvaluation } from '../types';
+
+export const EvalHistoryView: React.FC = () => {
+  const [selectedEval, setSelectedEval] = useState<HistoricalEvaluation>(HISTORICAL_EVALUATIONS[0]);
+
+  return (
+    <div className="space-y-6">
+      {/* Header Banner */}
+      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="p-2 rounded-lg bg-amber-50 text-[#d97706]">
+              <Trophy className="w-5 h-5" />
+            </span>
+            <h2 className="text-xl font-bold text-[#0d2850] font-['Prompt',sans-serif]">
+              ผลการประเมินย้อนหลัง (Historical Evaluation Results)
+            </h2>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            ทำเนียบประวัติผลการประเมินองค์การมาตรฐานและสมาชิกดีเด่น อวท. วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-300 font-bold text-xs flex items-center gap-1.5">
+            <Sparkles className="w-4 h-4 text-amber-600" />
+            <span>องค์การมาตรฐานระดับเหรียญทอง 2 ปีซ้อน</span>
+          </span>
+        </div>
+      </div>
+
+      {/* Evaluation Years Selector Tabs */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {HISTORICAL_EVALUATIONS.map((item) => {
+          const isSelected = selectedEval.id === item.id;
+          return (
+            <div
+              key={item.id}
+              onClick={() => setSelectedEval(item)}
+              className={`p-5 rounded-xl border transition-all duration-200 cursor-pointer shadow-xs ${
+                isSelected
+                  ? 'bg-gradient-to-br from-[#0d2850] to-[#1e3a6a] text-white border-[#0d2850] ring-2 ring-amber-400/50 shadow-md'
+                  : 'bg-white text-slate-800 border-slate-200 hover:border-blue-300 hover:bg-slate-50'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className={`text-xs font-bold font-mono px-2 py-0.5 rounded ${
+                  isSelected ? 'bg-white/20 text-amber-300' : 'bg-slate-100 text-slate-600'
+                }`}>
+                  ปีการศึกษา {item.year}
+                </span>
+
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                  item.result === 'เหรียญทอง'
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-slate-200 text-slate-700'
+                }`}>
+                  <Medal className="w-4 h-4 text-amber-600" />
+                </div>
+              </div>
+
+              <h3 className={`font-bold text-base mt-3 font-['Prompt',sans-serif] ${
+                isSelected ? 'text-white' : 'text-slate-900'
+              }`}>
+                {item.award}
+              </h3>
+              <p className={`text-xs mt-1 ${isSelected ? 'text-blue-200' : 'text-slate-500'}`}>
+                {item.level}
+              </p>
+
+              <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
+                <span className={isSelected ? 'text-slate-300' : 'text-slate-500'}>
+                  คะแนนที่ได้รับ:
+                </span>
+                <span className={`font-bold font-mono text-sm ${
+                  isSelected ? 'text-amber-400' : 'text-blue-800'
+                }`}>
+                  {item.score} / {item.maxScore}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Selected Evaluation Details & Certificate Simulation */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+          <div>
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              รายงานผลการประเมินอย่างเป็นทางการ
+            </span>
+            <h3 className="text-xl font-bold text-slate-900 font-['Prompt',sans-serif] mt-0.5">
+              {selectedEval.award} ประจำปีการศึกษา {selectedEval.year}
+            </h3>
+            <p className="text-xs text-slate-500 mt-1">
+              ประเมินเมื่อ: {selectedEval.evalDate} | {selectedEval.headEvaluator}
+            </p>
+          </div>
+
+          <button
+            onClick={() => alert(`กำลังสร้างเอกสารรายงานสรุปผลการประเมินปีการศึกษา ${selectedEval.year} (PDF)`)}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[#0d2850] hover:bg-blue-900 text-white rounded-lg text-xs font-semibold transition cursor-pointer self-start sm:self-auto shadow-xs"
+          >
+            <Download className="w-4 h-4 text-amber-400" />
+            <span>ดาวน์โหลดรายงานผล (PDF)</span>
+          </button>
+        </div>
+
+        {/* Certificate Simulation Card */}
+        <div className="bg-gradient-to-b from-amber-50/50 via-white to-amber-50/30 border-2 border-amber-300 rounded-xl p-8 text-center relative overflow-hidden shadow-inner max-w-3xl mx-auto">
+          <div className="w-16 h-16 rounded-full overflow-hidden bg-white p-0.5 shadow-md border-2 border-amber-400 mx-auto mb-3 flex items-center justify-center">
+            <img
+              src="/assets/aistudio/Logo_e1f22572.jpg"
+              alt="ตราสัญลักษณ์ วทอ.ตากสินระยอง"
+              className="w-full h-full object-contain rounded-full"
+            />
+          </div>
+
+          <p className="font-['Prompt',sans-serif] text-xs font-bold text-amber-900 uppercase tracking-widest">
+            สำนักงานคณะกรรมการการอาชีวศึกษา
+          </p>
+          <h4 className="font-bold text-lg sm:text-2xl text-[#0d2850] font-['Prompt',sans-serif] mt-1">
+            เกียรติบัตรรับรองมาตรฐาน อวท.
+          </h4>
+          <p className="text-xs text-slate-600 mt-1">
+            ขอมอบเกียรติบัตรฉบับนี้เพื่อแสดงว่า
+          </p>
+          <p className="font-bold text-base sm:text-lg text-slate-900 my-2 font-['Prompt',sans-serif]">
+            วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง
+          </p>
+          <p className="text-xs sm:text-sm text-slate-700 max-w-lg mx-auto leading-relaxed">
+            ได้รับการประเมินและรับรองเป็น <strong className="text-amber-800">{selectedEval.award}</strong>
+            <br />
+            {selectedEval.level} ประจำปีการศึกษา {selectedEval.year} ด้วยคะแนนรวม {selectedEval.score} คะแนน
+          </p>
+
+          <div className="pt-6 mt-6 border-t border-amber-200 flex justify-between items-center text-xs text-slate-500 max-w-md mx-auto">
+            <span>ให้ไว้ ณ วันที่ {selectedEval.evalDate}</span>
+            <span>(ลงชื่อ) {selectedEval.headEvaluator.split('(')[0]}</span>
+          </div>
+        </div>
+
+        {/* Strengths and Recommendations Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4">
+          <div className="p-5 bg-emerald-50/60 rounded-xl border border-emerald-200 space-y-3">
+            <h4 className="font-bold text-sm text-emerald-950 font-['Prompt',sans-serif] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <span>จุดเด่นที่คณะกรรมการชื่นชม (Strengths)</span>
+            </h4>
+            <ul className="space-y-2 text-xs text-emerald-900">
+              {selectedEval.strengths.map((s, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-1.5 shrink-0" />
+                  <span>{s}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="p-5 bg-blue-50/60 rounded-xl border border-blue-200 space-y-3">
+            <h4 className="font-bold text-sm text-blue-950 font-['Prompt',sans-serif] flex items-center gap-2">
+              <FileText className="w-4 h-4 text-blue-600" />
+              <span>ข้อเสนอแนะเพื่อการพัฒนา (Recommendations)</span>
+            </h4>
+            <ul className="space-y-2 text-xs text-blue-900">
+              {selectedEval.recommendations.map((r, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-1.5 shrink-0" />
+                  <span>{r}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
