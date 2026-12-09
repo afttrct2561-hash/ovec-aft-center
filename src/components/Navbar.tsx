@@ -8,7 +8,8 @@ import {
   BookOpen, 
   Sparkles, 
   Scale, 
-  Printer
+  Printer,
+  FileText
 } from 'lucide-react';
 import { NavTab, UserRole } from '../types';
 
@@ -35,6 +36,13 @@ export const Navbar: React.FC<NavbarProps> = ({
       label: 'หน้าแรก',
       icon: Home,
       badge: null,
+    },
+    {
+      id: 'officialForms' as NavTab,
+      label: 'แบบฟอร์มเอกสาร (พร้อมพิมพ์)',
+      icon: FileText,
+      badge: '10 แบบ',
+      badgeColor: 'bg-rose-100 text-rose-800 border-rose-300 font-bold',
     },
     {
       id: 'studentCount' as NavTab,

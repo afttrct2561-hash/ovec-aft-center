@@ -115,6 +115,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ระบบบริหารจัดการ อวท.
           </div>
 
+          {/* 1.5 แบบฟอร์มเอกสารพร้อมพิมพ์ (10 แบบ) */}
+          <button
+            onClick={() => handleNav('officialForms')}
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-md font-medium transition cursor-pointer ${
+              currentTab === 'officialForms'
+                ? 'bg-[#fef2f2] text-[#e11d48] font-bold border-l-4 border-[#e11d48]'
+                : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <FileText className={`w-4 h-4 shrink-0 ${currentTab === 'officialForms' ? 'text-[#e11d48]' : 'text-slate-500'}`} />
+              <span className="truncate">กรอกแบบฟอร์มพร้อมพิมพ์</span>
+            </div>
+            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-800 font-bold shrink-0">
+              10
+            </span>
+          </button>
+
           {/* 2. กำหนดจำนวนผู้เรียน (Active in screenshot) */}
           <button
             onClick={() => handleNav('studentCount')}

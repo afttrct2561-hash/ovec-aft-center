@@ -92,6 +92,7 @@ export interface EvaluationHistoryItem {
 export type NavTab = 
   | 'home' 
   | 'studentCount'
+  | 'officialForms'
   | 'requestEval' 
   | 'evaluatorScoring'
   | 'membersClubs' 

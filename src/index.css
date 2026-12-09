@@ -36,15 +36,70 @@
   border-color: #800020;
 }
 
-/* Print Specific Rules for Official Government SAR Report */
+/* Official Thai Government Font Stack */
+@font-face {
+  font-family: 'TH Sarabun PSK';
+  src: local('TH Sarabun PSK'), local('THSarabunPSK'), local('TH Sarabun New'), local('THSarabunNew');
+  font-weight: normal;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'TH Sarabun PSK';
+  src: local('TH Sarabun PSK Bold'), local('THSarabunPSK-Bold'), local('TH Sarabun New Bold'), local('THSarabunNew-Bold');
+  font-weight: bold;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'TH Sarabun IT9';
+  src: local('TH Sarabun IT๙'), local('TH Sarabun IT9'), local('THSarabunIT9'), local('TH Sarabun PSK'), local('THSarabunPSK');
+  font-weight: normal;
+  font-style: normal;
+}
+
+.font-gov-psk {
+  font-family: 'TH Sarabun PSK', 'TH Sarabun New', 'Sarabun', sans-serif;
+}
+
+.font-gov-it9 {
+  font-family: 'TH Sarabun IT9', 'TH Sarabun IT๙', 'TH Sarabun PSK', 'Sarabun', sans-serif;
+}
+
+/* Official A4 Government Sheet */
+.gov-a4-sheet {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 18mm 20mm 18mm 26mm;
+  background-color: #ffffff;
+  color: #000000;
+  font-family: 'TH Sarabun PSK', 'TH Sarabun New', 'Sarabun', sans-serif;
+  font-size: 16pt;
+  line-height: 1.38;
+  box-sizing: border-box;
+  position: relative;
+}
+
+/* Print Specific Rules for Official Government SAR Report & Forms */
+@page {
+  size: A4 portrait;
+  margin: 15mm 20mm 15mm 20mm;
+}
+
+@page official-a4 {
+  size: A4 portrait;
+  margin: 0;
+}
+
 @media print {
   html, body {
     background-color: #ffffff !important;
     color: #000000 !important;
-    font-family: 'Sarabun', 'Prompt', serif !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   /* Hide all web navigation, controls, headers, toolbars, and buttons */
@@ -64,17 +119,35 @@
     display: block !important;
   }
 
+  .gov-a4-print-root {
+    page: official-a4;
+  }
+
+  .gov-a4-sheet {
+    width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    max-height: 297mm !important;
+    padding: 18mm 20mm 18mm 26mm !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: hidden !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .gov-a4-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
   .page-break-after {
     page-break-after: always;
   }
 
   .page-break-inside-avoid {
     page-break-inside: avoid;
-  }
-
-  @page {
-    size: A4 portrait;
-    margin: 15mm 20mm 15mm 20mm;
   }
 }
 

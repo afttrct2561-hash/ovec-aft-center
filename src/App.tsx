@@ -16,6 +16,13 @@ import { StudentCountView } from './components/StudentCountView';
 import { AIAssistantWidget } from './components/AIAssistantWidget';
 import { SystemAccountsView } from './components/SystemAccountsView';
 import { GASConfigModal } from './components/GASConfigModal';
+import { OfficialFormsView } from './components/OfficialFormsView';
+import { OfficialFormPages } from './components/forms/OfficialFormPages';
+import {
+  DEFAULT_OFFICIAL_FORMS_STATE,
+  OfficialFormId,
+  OfficialFormsState,
+} from './types/forms';
 
 import { 
   NavTab, 
@@ -48,6 +55,18 @@ export default function App() {
   const [isPrintSAROpen, setIsPrintSAROpen] = useState<boolean>(false);
   const [isSidebarOpenMobile, setIsSidebarOpenMobile] = useState<boolean>(false);
   const [isGASConfigOpen, setIsGASConfigOpen] = useState<boolean>(false);
+  const [selectedFormId, setSelectedFormId] = useState<OfficialFormId>('memo-plan');
+  const [officialFormsData, setOfficialFormsData] = useState<OfficialFormsState>(() => {
+    const saved = localStorage.getItem('aft_official_forms_data');
+    if (saved) {
+      try {
+        return { ...DEFAULT_OFFICIAL_FORMS_STATE, ...JSON.parse(saved) };
+      } catch {
+        return DEFAULT_OFFICIAL_FORMS_STATE;
+      }
+    }
+    return DEFAULT_OFFICIAL_FORMS_STATE;
+  });
 
   // 1. Projects state
   const [projects, setProjects] = useState<ProjectItem[]>(() => {
@@ -168,6 +187,14 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('aft_center_accounts', JSON.stringify(accounts));
   }, [accounts]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('aft_official_forms_data', JSON.stringify(officialFormsData));
+    } catch {
+      // Ignore quota exceeded if large photos are uploaded
+    }
+  }, [officialFormsData]);
 
   // Project handlers
   const handleUpdateProject = (updated: ProjectItem) => {
@@ -411,6 +438,7 @@ export default function App() {
                   <span className="text-slate-400">&gt;</span>
                   <span className="text-[#e11d48] font-bold">
                     {currentTab === 'studentCount' && 'ตั้งค่าจำนวนผู้เรียนประจำปีงบประมาณ'}
+                    {currentTab === 'officialForms' && 'แบบฟอร์มเอกสาร อวท. พร้อมพิมพ์ (10 แบบ)'}
                     {currentTab === 'requestEval' && 'ยื่นคำขอรับการประเมิน (requestEval)'}
                     {currentTab === 'evaluatorScoring' && 'ระบบตรวจประเมินของคณะกรรมการ (Evaluator)'}
                     {currentTab === 'membersClubs' && 'ข้อมูลสมาชิก & ชมรมวิชาชีพ'}
@@ -439,6 +467,15 @@ export default function App() {
 
           {currentTab === 'studentCount' && (
             <StudentCountView onGoHome={() => setCurrentTab('home')} />
+          )}
+
+          {currentTab === 'officialForms' && (
+            <OfficialFormsView
+              selectedFormId={selectedFormId}
+              onSelectFormId={setSelectedFormId}
+              formsData={officialFormsData}
+              onUpdateFormsData={setOfficialFormsData}
+            />
           )}
 
           {currentTab === 'requestEval' && (
@@ -516,6 +553,13 @@ export default function App() {
           evaluationRequest={currentEvalRequest}
           projects={projects}
         />
+      )}
+
+      {/* 7.5 Print-only Official A4 Forms Root (Rendered outside .no-print when printing forms) */}
+      {currentTab === 'officialForms' && !isPrintSAROpen && (
+        <div className="print-only gov-a4-print-root">
+          <OfficialFormPages formId={selectedFormId} data={officialFormsData} />
+        </div>
       )}
 
       {/* 8. Official Government Footer - Matching Exact Required Attribution */}
