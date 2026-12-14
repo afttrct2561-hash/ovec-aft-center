@@ -118,6 +118,7 @@ export function getRolePermissions(role: UserRole): RolePermissions {
           'evidenceArchive',
           'evalHistory',
           'accounts',
+          'legalSecurity',
           'manual',
         ],
       };
@@ -142,6 +143,7 @@ export function getRolePermissions(role: UserRole): RolePermissions {
           'membersClubs',
           'evidenceArchive',
           'evalHistory',
+          'legalSecurity',
           'manual',
         ],
       };
@@ -164,6 +166,7 @@ export function getRolePermissions(role: UserRole): RolePermissions {
           'membersClubs',
           'evidenceArchive',
           'evalHistory',
+          'legalSecurity',
           'manual',
         ],
       };
@@ -184,6 +187,7 @@ export function getRolePermissions(role: UserRole): RolePermissions {
           'officialForms',
           'membersClubs',
           'evalHistory',
+          'legalSecurity',
           'manual',
         ],
       };
@@ -204,6 +208,7 @@ export function getRolePermissions(role: UserRole): RolePermissions {
           'evaluatorScoring',
           'evidenceArchive',
           'evalHistory',
+          'legalSecurity',
           'manual',
         ],
       };
@@ -219,7 +224,7 @@ export function getRolePermissions(role: UserRole): RolePermissions {
         canManageEvidence: false,
         canDeleteEvidence: false,
         canUseSandboxTools: false,
-        allowedTabs: ['home', 'officialForms', 'manual'],
+        allowedTabs: ['home', 'officialForms', 'legalSecurity', 'manual'],
       };
   }
 }

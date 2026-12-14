@@ -6,6 +6,7 @@ import {
   Menu,
   LogOut,
   Shield,
+  ShieldCheck,
   RotateCcw,
 } from 'lucide-react';
 import { SystemAccountRecord, UserRole } from '../types';
@@ -21,6 +22,7 @@ interface HeaderProps {
   onOpenProfileModal: () => void;
   onLogout: () => void;
   onOpenPrintSAR: () => void;
+  onOpenLegalSecurity?: () => void;
   onToggleSidebarMobile?: () => void;
 }
 
@@ -33,6 +35,7 @@ export const Header: React.FC<HeaderProps> = ({
   onPreviewRoleChange,
   onOpenProfileModal,
   onLogout,
+  onOpenLegalSecurity,
   onToggleSidebarMobile,
 }) => {
   const permissions = getRolePermissions(currentUser.role);
@@ -173,6 +176,18 @@ export const Header: React.FC<HeaderProps> = ({
               <option value="2566" className="bg-[#0d2850] text-white">2566</option>
             </select>
           </div>
+
+          {onOpenLegalSecurity && (
+            <button
+              type="button"
+              onClick={onOpenLegalSecurity}
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-emerald-900/60 hover:bg-emerald-800 text-emerald-100 text-xs font-semibold font-['Prompt',sans-serif] border border-emerald-400/40 transition cursor-pointer shrink-0"
+              title="ศูนย์นโยบาย PDPA พ.ร.บ. ข้อมูลข่าวสารฯ และความปลอดภัยไซเบอร์"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
+              <span className="hidden md:inline">PDPA / ความปลอดภัย</span>
+            </button>
+          )}
 
           {/* Logout Button */}
           <button

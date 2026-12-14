@@ -17,12 +17,14 @@ import {
 } from 'lucide-react';
 import { ClubUserRecord, OutstandingMemberRecord } from '../types';
 import { SAMPLE_CLUB_USERS, SAMPLE_OUTSTANDING_MEMBERS, CLUB_LIST } from '../data/mockData';
+import { maskPhoneNumber, sanitizeTextInput } from '../utils/security';
 
 interface UsersViewProps {
   clubUsers: ClubUserRecord[];
   setClubUsers: React.Dispatch<React.SetStateAction<ClubUserRecord[]>>;
   outstandingMembers: OutstandingMemberRecord[];
   setOutstandingMembers: React.Dispatch<React.SetStateAction<OutstandingMemberRecord[]>>;
+  canManageUsers?: boolean;
 }
 
 export const UsersView: React.FC<UsersViewProps> = ({
@@ -30,15 +32,17 @@ export const UsersView: React.FC<UsersViewProps> = ({
   setClubUsers,
   outstandingMembers,
   setOutstandingMembers,
+  canManageUsers = true,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'club-users' | 'outstanding-members'>('club-users');
 
   // Search input state: "ค้นหา:"
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Modal states for adding
+  // Modal states for adding / detail preview
   const [isAddClubUserOpen, setIsAddClubUserOpen] = useState<boolean>(false);
   const [isAddMemberOpen, setIsAddMemberOpen] = useState<boolean>(false);
+  const [selectedDetailMember, setSelectedDetailMember] = useState<OutstandingMemberRecord | null>(null);
 
   // Form states for Club User
   const [newClubName, setNewClubName] = useState<string>(CLUB_LIST[0]);
@@ -99,15 +103,17 @@ export const UsersView: React.FC<UsersViewProps> = ({
 
   const handleAddClubUser = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newFullName.trim() || !newUsername.trim()) return;
+    const cleanName = sanitizeTextInput(newFullName, 120);
+    const cleanUser = sanitizeTextInput(newUsername, 80);
+    if (!cleanName || !cleanUser) return;
 
     const user: ClubUserRecord = {
       id: `cu-${Date.now()}`,
       order: clubUsers.length + 1,
       clubName: newClubName,
-      fullName: newFullName.trim(),
-      username: newUsername.trim(),
-      phone: newPhone.trim() || '-',
+      fullName: cleanName,
+      username: cleanUser,
+      phone: sanitizeTextInput(newPhone, 30) || '-',
       status: newStatus,
     };
 
@@ -120,15 +126,17 @@ export const UsersView: React.FC<UsersViewProps> = ({
 
   const handleAddOutstandingMember = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMemberName.trim() || !newMemberUsername.trim()) return;
+    const cleanName = sanitizeTextInput(newMemberName, 120);
+    const cleanUser = sanitizeTextInput(newMemberUsername, 80);
+    if (!cleanName || !cleanUser) return;
 
     const member: OutstandingMemberRecord = {
       id: `om-${Date.now()}`,
       order: outstandingMembers.length + 1,
-      educationLevel: newMemberLevel,
-      fullName: newMemberName.trim(),
-      username: newMemberUsername.trim(),
-      phone: newMemberPhone.trim() || '-',
+      educationLevel: sanitizeTextInput(newMemberLevel, 120),
+      fullName: cleanName,
+      username: cleanUser,
+      phone: sanitizeTextInput(newMemberPhone, 30) || '-',
       status: newMemberStatus,
     };
 
@@ -322,7 +330,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                         @{user.username}
                       </td>
                       <td className="py-3.5 px-4 text-slate-600 font-mono text-xs">
-                        {user.phone}
+                        {canManageUsers ? user.phone : maskPhoneNumber(user.phone)}
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <span
@@ -449,7 +457,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                         @{member.username}
                       </td>
                       <td className="py-3.5 px-4 text-slate-600 font-mono text-xs">
-                        {member.phone}
+                        {canManageUsers ? member.phone : maskPhoneNumber(member.phone)}
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <span
@@ -467,9 +475,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                       <td className="py-3.5 px-4 text-center">
                         <div className="flex items-center justify-center gap-1">
                           <button
-                            onClick={() => {
-                              alert(`รายละเอียดสมาชิกดีเด่น:\n${member.fullName}\n${member.educationLevel}\nผลงาน: ${member.achievement || 'ผ่านเกณฑ์มาตรฐาน อวท.'}`);
-                            }}
+                            onClick={() => setSelectedDetailMember(member)}
                             className="p-1.5 text-slate-500 hover:text-blue-800 hover:bg-blue-50 rounded-md transition cursor-pointer"
                             title="ดูข้อมูล"
                           >
@@ -710,6 +716,44 @@ export const UsersView: React.FC<UsersViewProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Outstanding Member Detail (replaces native alert) */}
+      {selectedDetailMember && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-5 py-4 bg-[#0d2850] text-white flex items-center justify-between border-b-2 border-[#d97706]">
+              <div className="flex items-center gap-2">
+                <Award className="w-5 h-5 text-amber-400" />
+                <h3 className="font-bold text-base font-['Prompt',sans-serif]">ข้อมูลสมาชิกดีเด่น อวท.</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDetailMember(null)}
+                className="p-1 text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-2.5 text-xs sm:text-sm text-slate-700">
+              <p><strong className="text-slate-900">ชื่อ-นามสกุล:</strong> {selectedDetailMember.fullName}</p>
+              <p><strong className="text-slate-900">ระดับ/สาขา:</strong> {selectedDetailMember.educationLevel}</p>
+              <p><strong className="text-slate-900">สถานะรับรอง:</strong> {selectedDetailMember.status}</p>
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs">
+                <strong>ผลงานเด่น:</strong> {selectedDetailMember.achievement || 'ผ่านเกณฑ์มาตรฐานองค์การนักวิชาชีพในอนาคตแห่งประเทศไทย'}
+              </div>
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDetailMember(null)}
+                  className="px-4 py-2 bg-[#0d2850] text-white rounded-lg text-xs font-semibold cursor-pointer"
+                >
+                  ปิดหน้าต่าง
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

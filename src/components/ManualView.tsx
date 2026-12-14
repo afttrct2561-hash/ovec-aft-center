@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   BookOpen, 
   FileText, 
@@ -14,6 +14,39 @@ import {
 } from 'lucide-react';
 
 export const ManualView: React.FC = () => {
+  const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
+
+  const handleDownloadManual = () => {
+    const content = [
+      'คู่มือการใช้งานระบบบริหารจัดการ อวท. (OVEC AFT Center)',
+      'วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง',
+      '====================================================',
+      '1. เกณฑ์ 5 องค์ประกอบมาตรฐาน อวท. (100 คะแนน)',
+      '- ด้านที่ 1: สภาพทั่วไป สำนักงาน และคณะกรรมการดำเนินงาน (20 คะแนน)',
+      '- ด้านที่ 2: การจัดทำแผนปฏิบัติการและงบประมาณ ผป.1-1 ถึง ผป.9 (25 คะแนน)',
+      '- ด้านที่ 3: การดำเนินกิจกรรมตามแผนครบ 5 ด้าน (25 คะแนน)',
+      '- ด้านที่ 4: การติดตาม ตรวจสอบ และรายงานผลโครงการ (15 คะแนน)',
+      '- ด้านที่ 5: ผลสัมฤทธิ์ สมาชิกดีเด่น และรางวัลระดับภาค/ชาติ (15 คะแนน)',
+      '',
+      '2. นโยบาย PDPA พ.ศ. 2562 และ พ.ร.บ. ข้อมูลข่าวสารของราชการ พ.ศ. 2540',
+      '- ข้อมูลส่วนบุคคลถูกเก็บรักษาตามความจำเป็นและมีระบบคุ้มครองรหัสผ่าน SHA-256 Salted',
+      '- ผู้ใช้งานสามารถยื่นคำร้องใช้สิทธิ (DSAR) และคำขอข้อมูลข่าวสารฯ ม.11 ได้ที่เมนู PDPA & ความปลอดภัย',
+    ].join('\n');
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'OVEC_AFT_Manual_2569.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+
+    setDownloadNotice('ดาวน์โหลดคู่มือเกณฑ์การประเมิน อวท. เรียบร้อยแล้ว');
+    setTimeout(() => setDownloadNotice(null), 4000);
+  };
+
   return (
     <div className="space-y-6">
       {/* Title Card */}
@@ -32,18 +65,22 @@ export const ManualView: React.FC = () => {
           </p>
         </div>
 
-        <a
-          href="#download-manual"
-          onClick={(e) => {
-            e.preventDefault();
-            alert('กำลังดาวน์โหลดคู่มือเกณฑ์การประเมิน อวท. ฉบับสมบูรณ์ (PDF)');
-          }}
+        <button
+          type="button"
+          onClick={handleDownloadManual}
           className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0d2850] hover:bg-blue-900 text-white rounded-lg text-xs font-semibold transition cursor-pointer self-start md:self-auto shadow-xs"
         >
           <Download className="w-4 h-4 text-amber-400" />
-          <span>ดาวน์โหลดคู่มือฉบับเต็ม (PDF)</span>
-        </a>
+          <span>ดาวน์โหลดคู่มือฉบับเต็ม</span>
+        </button>
       </div>
+
+      {downloadNotice && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{downloadNotice}</span>
+        </div>
+      )}
 
       {/* Grid: 3 Main Topics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

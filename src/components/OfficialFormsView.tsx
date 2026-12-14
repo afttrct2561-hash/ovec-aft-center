@@ -44,6 +44,7 @@ export const OfficialFormsView: React.FC<OfficialFormsViewProps> = ({
 }) => {
   const [zoom, setZoom] = useState<number>(0.72);
   const [isFullscreenPreview, setIsFullscreenPreview] = useState<boolean>(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState<boolean>(false);
 
   const activeMeta =
     OFFICIAL_FORMS_LIST.find((f) => f.id === selectedFormId) || OFFICIAL_FORMS_LIST[0];
@@ -256,9 +257,12 @@ export const OfficialFormsView: React.FC<OfficialFormsViewProps> = ({
   };
 
   const handleReset = () => {
-    if (confirm('ต้องการล้างข้อมูลที่กรอกทั้งหมดกลับเป็นแบบฟอร์มเปล่าใช่หรือไม่?')) {
-      onUpdateFormsData(() => DEFAULT_OFFICIAL_FORMS_STATE);
-    }
+    setConfirmResetOpen(true);
+  };
+
+  const confirmResetAll = () => {
+    onUpdateFormsData(() => DEFAULT_OFFICIAL_FORMS_STATE);
+    setConfirmResetOpen(false);
   };
 
   return (
@@ -327,6 +331,30 @@ export const OfficialFormsView: React.FC<OfficialFormsViewProps> = ({
             </button>
           </div>
         </div>
+
+        {confirmResetOpen && (
+          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="font-semibold text-rose-900">
+              ยืนยันการล้างข้อมูลที่กรอกทั้งหมดกลับเป็นแบบฟอร์มเปล่าหรือไม่?
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmResetOpen(false)}
+                className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-medium cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={confirmResetAll}
+                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+              >
+                ยืนยันล้างข้อมูล
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Clean Step 1: PDCA Category Pills (6 tidy stage tabs) */}
         <div className="pt-2 border-t border-slate-100 space-y-2.5">

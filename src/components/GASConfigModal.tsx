@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { Database, Link, CheckCircle2, X, ExternalLink, ShieldCheck, HelpCircle } from 'lucide-react';
+import { Database, Link, CheckCircle2, X, ShieldCheck, AlertCircle } from 'lucide-react';
 import { getGASUrl, setGASUrl } from '../services/gasService';
 
 interface GASConfigModalProps {
@@ -15,12 +15,18 @@ interface GASConfigModalProps {
 export const GASConfigModal: React.FC<GASConfigModalProps> = ({ isOpen, onClose }) => {
   const [url, setUrl] = useState<string>(getGASUrl());
   const [saved, setSaved] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    setGASUrl(url);
+    setErrorMsg(null);
+    const result = setGASUrl(url);
+    if (!result.valid) {
+      setErrorMsg(result.error || 'URL ไม่ถูกต้อง');
+      return;
+    }
     setSaved(true);
     setTimeout(() => {
       setSaved(false);
@@ -54,7 +60,7 @@ export const GASConfigModal: React.FC<GASConfigModalProps> = ({ isOpen, onClose 
               1. ในโปรเจกต์ Google Apps Script กดปุ่ม <strong>Deploy &gt; New deployment</strong><br />
               2. เลือกประเภทเป็น <strong>Web app</strong><br />
               3. ตั้งค่า Execute as: <strong>Me</strong> และ Who has access: <strong>Anyone</strong><br />
-              4. คัดลอกลิงก์ Web App URL (ลงท้ายด้วย <code className="bg-white px-1 py-0.5 rounded font-mono text-blue-800">/exec</code>) มาวางด้านล่างนี้
+              4. คัดลอกลิงก์ Web App URL (เฉพาะ HTTPS ของ <code className="bg-white px-1 py-0.5 rounded font-mono text-blue-800">script.google.com/macros/s/.../exec</code>)
             </p>
           </div>
 
@@ -67,10 +73,20 @@ export const GASConfigModal: React.FC<GASConfigModalProps> = ({ isOpen, onClose 
               required
               placeholder="https://script.google.com/macros/s/.../exec"
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setErrorMsg(null);
+              }}
               className="w-full p-3 border border-slate-300 rounded-xl bg-slate-50 font-mono text-xs focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
+
+          {errorMsg && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-2 font-medium text-xs">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
 
           {saved && (
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2 font-semibold">

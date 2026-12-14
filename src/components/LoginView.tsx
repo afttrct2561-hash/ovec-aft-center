@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Lock,
   User,
@@ -10,22 +10,48 @@ import {
   ChevronDown,
   ChevronUp,
   KeyRound,
-  CheckCircle2,
   Building2,
-  Sparkles,
+  ShieldAlert,
+  Scale,
 } from 'lucide-react';
-import { SystemAccountRecord } from '../types';
+import { SecuritySeverity, SystemAccountRecord } from '../types';
 import { ROLE_META } from '../utils/rbac';
 import { SecurityBar } from './SecurityBar';
+import {
+  checkLoginLockout,
+  clearFailedLoginAttempts,
+  recordFailedLoginAttempt,
+  verifyAccountPassword,
+} from '../utils/security';
+import { PDPAConsentModal } from './PDPAConsentModal';
 
 interface LoginViewProps {
   accounts: SystemAccountRecord[];
   onLoginSuccess: (account: SystemAccountRecord, rememberSession: boolean) => void;
+  onLogSecurityEvent?: (
+    actor: string,
+    action: string,
+    category: 'auth' | 'rbac' | 'data' | 'pdpa' | 'oia' | 'defense',
+    severity: SecuritySeverity,
+    detail: string
+  ) => void;
 }
+
+const DEMO_DEFAULT_PASSWORDS: Record<string, string> = {
+  'acc-01': 'admin2569',
+  'acc-02': 'admin2569',
+  'acc-03': '123456',
+  'acc-04': '123456',
+  'acc-05': '123456',
+  'acc-06': '123456',
+  'acc-07': '123456',
+  'acc-08': '123456',
+};
 
 export const LoginView: React.FC<LoginViewProps> = ({
   accounts,
   onLoginSuccess,
+  onLogSecurityEvent,
 }) => {
   const [username, setUsername] = useState<string>(() => {
     return localStorage.getItem('aft_remembered_username') || '';
@@ -34,9 +60,20 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [rememberMe, setRememberMe] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [showQuickAccounts, setShowQuickAccounts] = useState<boolean>(true);
+  const [showLegalPreview, setShowLegalPreview] = useState<boolean>(false);
+  const [lockoutSeconds, setLockoutSeconds] = useState<number>(0);
 
-  const attemptLogin = (inputUsername: string, inputPassword: string) => {
+  useEffect(() => {
+    if (lockoutSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setLockoutSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [lockoutSeconds]);
+
+  const attemptLogin = async (inputUsername: string, inputPassword: string) => {
     setErrorMsg(null);
     const trimmedUser = inputUsername.trim().toLowerCase();
     const trimmedPass = inputPassword.trim();
@@ -46,49 +83,114 @@ export const LoginView: React.FC<LoginViewProps> = ({
       return;
     }
 
-    const matched = accounts.find(
-      (acc) =>
-        acc.username.toLowerCase() === trimmedUser ||
-        acc.email.toLowerCase() === trimmedUser
-    );
-
-    if (!matched) {
-      setErrorMsg('ไม่พบบัญชีผู้ใช้งานนี้ในระบบ กรุณาตรวจสอบชื่อผู้ใช้หรืออีเมลอีกครั้ง');
-      return;
-    }
-
-    const expectedPassword = matched.password || '123456';
-    if (trimmedPass !== expectedPassword) {
-      setErrorMsg('รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
-      return;
-    }
-
-    if (matched.status === 'ระงับการใช้งาน') {
+    const lockStatus = checkLoginLockout(trimmedUser);
+    if (lockStatus.locked) {
+      setLockoutSeconds(lockStatus.remainingSeconds);
       setErrorMsg(
-        `บัญชี "${matched.fullName}" ถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบ (แอดมิน)`
+        `บัญชีหรืออุปกรณ์นี้ถูกระงับชั่วคราวเนื่องจากใส่รหัสผ่านผิดหลายครั้ง กรุณารอ ${lockStatus.remainingSeconds} วินาที`
+      );
+      onLogSecurityEvent?.(
+        trimmedUser,
+        'ปฏิเสธการเข้าสู่ระบบระหว่างล็อกชั่วคราว (Brute-Force Guard)',
+        'defense',
+        'warning',
+        `เหลือเวลาระงับ ${lockStatus.remainingSeconds} วินาที`
       );
       return;
     }
 
-    if (rememberMe) {
-      localStorage.setItem('aft_remembered_username', matched.username);
-    } else {
-      localStorage.removeItem('aft_remembered_username');
-    }
+    setIsSubmitting(true);
+    try {
+      const matched = accounts.find(
+        (acc) =>
+          acc.username.toLowerCase() === trimmedUser ||
+          acc.email.toLowerCase() === trimmedUser
+      );
 
-    onLoginSuccess(matched, rememberMe);
+      if (!matched) {
+        const failInfo = recordFailedLoginAttempt(trimmedUser);
+        if (failInfo.locked) setLockoutSeconds(failInfo.remainingSeconds);
+        onLogSecurityEvent?.(
+          trimmedUser,
+          'เข้าสู่ระบบไม่สำเร็จ (ไม่พบบัญชี)',
+          'auth',
+          failInfo.locked ? 'critical' : 'warning',
+          `พยายามครั้งที่ ${failInfo.attempts}${failInfo.locked ? ' — ระบบล็อกชั่วคราว 5 นาที' : ''}`
+        );
+        setErrorMsg(
+          failInfo.locked
+            ? `ตรวจพบความพยายามเข้าสู่ระบบผิดพลาดหลายครั้ง ระบบระงับการเข้าใช้งานชั่วคราว ${failInfo.remainingSeconds} วินาที`
+            : 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง'
+        );
+        return;
+      }
+
+      const isValid = await verifyAccountPassword(matched, trimmedPass);
+      if (!isValid) {
+        const failInfo = recordFailedLoginAttempt(trimmedUser);
+        if (failInfo.locked) setLockoutSeconds(failInfo.remainingSeconds);
+        onLogSecurityEvent?.(
+          matched.username,
+          'รหัสผ่านไม่ถูกต้อง',
+          'auth',
+          failInfo.locked ? 'critical' : 'warning',
+          `พยายามผิดครั้งที่ ${failInfo.attempts}/5${failInfo.locked ? ' — ล็อกบัญชีชั่วคราว 5 นาที' : ''}`
+        );
+        setErrorMsg(
+          failInfo.locked
+            ? `ใส่รหัสผ่านผิดเกินกำหนด ระบบล็อกการเข้าสู่ระบบชั่วคราว ${failInfo.remainingSeconds} วินาที`
+            : `ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (เหลือโอกาสอีก ${Math.max(0, 5 - failInfo.attempts)} ครั้ง)`
+        );
+        return;
+      }
+
+      if (matched.status === 'ระงับการใช้งาน') {
+        onLogSecurityEvent?.(
+          matched.username,
+          'พยายามเข้าสู่ระบบด้วยบัญชีที่ถูกระงับ',
+          'auth',
+          'warning',
+          `บัญชี ${matched.fullName} มีสถานะระงับการใช้งาน`
+        );
+        setErrorMsg(
+          `บัญชี "${matched.fullName}" ถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบ (แอดมิน)`
+        );
+        return;
+      }
+
+      clearFailedLoginAttempts(trimmedUser);
+
+      if (rememberMe) {
+        localStorage.setItem('aft_remembered_username', matched.username);
+      } else {
+        localStorage.removeItem('aft_remembered_username');
+      }
+
+      onLoginSuccess(matched, rememberMe);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    attemptLogin(username, password);
+    void attemptLogin(username, password);
   };
 
-  const handleQuickFillAndLogin = (acc: SystemAccountRecord) => {
-    const pass = acc.password || '123456';
+  const handleQuickFillAndLogin = async (acc: SystemAccountRecord) => {
     setUsername(acc.username);
-    setPassword(pass);
-    attemptLogin(acc.username, pass);
+    const defaultDemoPass = DEMO_DEFAULT_PASSWORDS[acc.id];
+    if (defaultDemoPass) {
+      const canDemoLogin = await verifyAccountPassword(acc, defaultDemoPass);
+      if (canDemoLogin) {
+        await attemptLogin(acc.username, defaultDemoPass);
+        return;
+      }
+    }
+    setPassword('');
+    setErrorMsg(
+      `บัญชี "${acc.fullName}" มีการเปลี่ยนรหัสผ่านส่วนตัวแล้ว กรุณากรอกรหัสผ่านในช่องด้านบนเพื่อเข้าสู่ระบบ`
+    );
   };
 
   return (
@@ -249,10 +351,20 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
                 <button
                   type="submit"
-                  className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-[#0d2850] hover:bg-blue-950 text-white font-bold font-['Prompt',sans-serif] rounded-xl text-sm shadow-sm transition cursor-pointer"
+                  disabled={isSubmitting || lockoutSeconds > 0}
+                  className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-[#0d2850] hover:bg-blue-950 text-white font-bold font-['Prompt',sans-serif] rounded-xl text-sm shadow-sm transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  <LogIn className="w-4 h-4 text-amber-400" />
-                  <span>เข้าสู่ระบบ</span>
+                  {lockoutSeconds > 0 ? (
+                    <>
+                      <ShieldAlert className="w-4 h-4 text-amber-400" />
+                      <span>ระงับชั่วคราว ({lockoutSeconds} วินาที)</span>
+                    </>
+                  ) : (
+                    <>
+                      <LogIn className="w-4 h-4 text-amber-400" />
+                      <span>{isSubmitting ? 'กำลังตรวจสอบรหัสเข้ารหัส SHA-256...' : 'เข้าสู่ระบบ'}</span>
+                    </>
+                  )}
                 </button>
               </form>
             </div>
@@ -276,7 +388,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </button>
 
               {showQuickAccounts && (
-                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
                   {accounts.map((acc) => {
                     const meta = ROLE_META[acc.role];
                     const isSuspended = acc.status === 'ระงับการใช้งาน';
@@ -284,8 +396,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
                       <button
                         key={acc.id}
                         type="button"
-                        onClick={() => handleQuickFillAndLogin(acc)}
-                        className={`text-left p-2.5 rounded-xl border transition cursor-pointer flex flex-col justify-between gap-1 ${
+                        disabled={isSubmitting || lockoutSeconds > 0}
+                        onClick={() => {
+                          void handleQuickFillAndLogin(acc);
+                        }}
+                        className={`text-left p-2.5 rounded-xl border transition cursor-pointer flex flex-col justify-between gap-1 disabled:opacity-60 ${
                           isSuspended
                             ? 'bg-slate-50 border-rose-200 opacity-70 hover:bg-rose-50/40'
                             : 'bg-slate-50/80 border-slate-200 hover:border-[#0d2850] hover:bg-blue-50/40'
@@ -304,8 +419,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
                               ระงับใช้งาน
                             </span>
                           ) : (
-                            <span className="text-[10px] text-slate-400 font-mono">
-                              รหัส: {acc.password || '123456'}
+                            <span className="text-[10px] text-emerald-700 font-semibold">
+                              คลิกเข้าสู่ระบบทดสอบ
                             </span>
                           )}
                         </div>
@@ -320,10 +435,32 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   })}
                 </div>
               )}
+
+              <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                <span className="flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>SHA-256 Salted • Brute-Force Guard</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowLegalPreview(true)}
+                  className="inline-flex items-center gap-1 text-blue-800 hover:text-blue-950 font-semibold underline cursor-pointer"
+                >
+                  <Scale className="w-3.5 h-3.5" />
+                  <span>นโยบาย PDPA &amp; พ.ร.บ. ข้อมูลข่าวสารฯ</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </div>
+
+      <PDPAConsentModal
+        isOpen={showLegalPreview}
+        readOnly
+        onAccept={() => setShowLegalPreview(false)}
+        onClose={() => setShowLegalPreview(false)}
+      />
     </div>
   );
 };

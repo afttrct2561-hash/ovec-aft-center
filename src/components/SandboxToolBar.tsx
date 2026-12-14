@@ -13,6 +13,7 @@ import {
   Info
 } from 'lucide-react';
 import { SandboxBackupData } from '../types';
+import { sanitizeJsonObject } from '../utils/security';
 
 interface SandboxToolBarProps {
   onLoadSampleData: () => void;
@@ -39,13 +40,13 @@ export const SandboxToolBar: React.FC<SandboxToolBarProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showResetConfirm, setShowResetConfirm] = useState<boolean>(false);
-  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<{ text: string; isError?: boolean } | null>(null);
 
-  const triggerNotice = (msg: string) => {
-    setActionNotice(msg);
+  const triggerNotice = (text: string, isError = false) => {
+    setActionNotice({ text, isError });
     setTimeout(() => {
       setActionNotice(null);
-    }, 3500);
+    }, 4000);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -55,15 +56,16 @@ export const SandboxToolBar: React.FC<SandboxToolBarProps> = ({
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const parsed = JSON.parse(event.target?.result as string);
+        const rawParsed = JSON.parse(event.target?.result as string);
+        const parsed = sanitizeJsonObject<SandboxBackupData>(rawParsed);
         if (parsed && (parsed.projects || parsed.uploadedFiles || parsed.clubUsers)) {
-          onImportJSON(parsed as SandboxBackupData);
-          triggerNotice('นำเข้าข้อมูล JSON สำเร็จเรียบร้อยแล้ว');
+          onImportJSON(parsed);
+          triggerNotice('นำเข้าข้อมูล JSON ปลอดภัยและตรวจสอบโครงสร้างเรียบร้อยแล้ว');
         } else {
-          alert('รูปแบบไฟล์ JSON ไม่ถูกต้องสำหรับระบบ AFT Center Sandbox');
+          triggerNotice('รูปแบบไฟล์ JSON ไม่ถูกต้องสำหรับระบบ AFT Center Sandbox', true);
         }
-      } catch (err) {
-        alert('เกิดข้อผิดพลาดในการอ่านไฟล์ JSON: ไฟล์เสียหายหรือไม่ถูกต้อง');
+      } catch {
+        triggerNotice('เกิดข้อผิดพลาดในการอ่านไฟล์ JSON: ไฟล์เสียหายหรือไม่ถูกต้อง', true);
       }
     };
     reader.readAsText(file);
@@ -101,9 +103,19 @@ export const SandboxToolBar: React.FC<SandboxToolBarProps> = ({
           </div>
 
           {actionNotice && (
-            <div className="flex items-center gap-1 px-2.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-medium border border-emerald-300 animate-fade-in">
-              <Check className="w-3 h-3 text-emerald-600" />
-              <span>{actionNotice}</span>
+            <div
+              className={`flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-medium border animate-fade-in ${
+                actionNotice.isError
+                  ? 'bg-rose-100 text-rose-800 border-rose-300'
+                  : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+              }`}
+            >
+              {actionNotice.isError ? (
+                <ShieldAlert className="w-3 h-3 text-rose-600" />
+              ) : (
+                <Check className="w-3 h-3 text-emerald-600" />
+              )}
+              <span>{actionNotice.text}</span>
             </div>
           )}
         </div>

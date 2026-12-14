@@ -11,7 +11,7 @@ import {
 import { FileUploadView } from './FileUploadView';
 import { ProjectReportView } from './ProjectReportView';
 import { PLAN_SUBMENUS } from '../data/mockData';
-import { ProjectItem, SystemAccountRecord, UploadedFileRecord } from '../types';
+import { ProjectItem, SecuritySeverity, SystemAccountRecord, UploadedFileRecord } from '../types';
 
 interface EvidenceArchiveViewProps {
   projects: ProjectItem[];
@@ -23,6 +23,12 @@ interface EvidenceArchiveViewProps {
   currentUser: SystemAccountRecord;
   canManageEvidence: boolean;
   canDeleteEvidence: boolean;
+  onSecurityEvent?: (
+    action: string,
+    category: 'auth' | 'rbac' | 'data' | 'pdpa' | 'oia' | 'defense',
+    severity: SecuritySeverity,
+    detail: string
+  ) => void;
 }
 
 export const EvidenceArchiveView: React.FC<EvidenceArchiveViewProps> = ({
@@ -35,6 +41,7 @@ export const EvidenceArchiveView: React.FC<EvidenceArchiveViewProps> = ({
   currentUser,
   canManageEvidence,
   canDeleteEvidence,
+  onSecurityEvent,
 }) => {
   const [activeTab, setActiveTab] = useState<'planDocs' | 'projectReports'>('planDocs');
   const [selectedPlanSubId, setSelectedPlanSubId] = useState<string>('p1-1');
@@ -135,6 +142,7 @@ export const EvidenceArchiveView: React.FC<EvidenceArchiveViewProps> = ({
               currentUser={currentUser}
               canManageEvidence={canManageEvidence}
               canDeleteEvidence={canDeleteEvidence}
+              onSecurityEvent={onSecurityEvent}
             />
           </div>
         </div>

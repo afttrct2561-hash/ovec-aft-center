@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { StandardCriteriaItem, EvaluationItemStatus, EvaluationRequest, SystemAccountRecord } from '../types';
 import { EvaluatorScoringModal } from './EvaluatorScoringModal';
+import { sanitizeSafeUrl } from '../utils/security';
 
 interface EvaluatorScoringViewProps {
   criteriaList: StandardCriteriaItem[];
@@ -244,7 +245,7 @@ export const EvaluatorScoringView: React.FC<EvaluatorScoringViewProps> = ({
                   <td className="py-4 px-4">
                     <div className="space-y-1">
                       <a
-                        href={crit.driveLink}
+                        href={sanitizeSafeUrl(crit.driveLink)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-blue-700 hover:text-blue-900 text-xs font-semibold flex items-center gap-1"

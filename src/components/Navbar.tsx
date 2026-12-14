@@ -93,13 +93,20 @@ export const Navbar: React.FC<NavbarProps> = ({
       badge: '3 ปี',
       badgeColor: 'bg-amber-100 text-amber-900 border-amber-300',
     },
-    {
+  {
       id: 'accounts' as NavTab,
       label: 'จัดการสิทธิ์ & บัญชีผู้ใช้',
       sublabel: '(Admin)',
       icon: ShieldCheck,
       badge: 'สิทธิ์แอดมิน',
       badgeColor: 'bg-indigo-100 text-indigo-900 border-indigo-300 font-bold',
+    },
+    {
+      id: 'legalSecurity' as NavTab,
+      label: 'PDPA & ความปลอดภัย',
+      icon: ShieldCheck,
+      badge: 'พ.ร.บ.',
+      badgeColor: 'bg-emerald-100 text-emerald-900 border-emerald-300 font-bold',
     },
     {
       id: 'manual' as NavTab,

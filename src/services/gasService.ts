@@ -3,21 +3,33 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { validateGoogleAppsScriptUrl } from '../utils/security';
+
 const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbw6v1-L7Upt1JMvXtjONTur-bYeYQwHs1_I19fSSq5FHxKnQRY1BEKkNvyB9phDpjWb/exec';
 
 // Google Apps Script (GAS) Service Integration
 export const getGASUrl = (): string => {
-  return localStorage.getItem('aft_gas_webapp_url') || DEFAULT_GAS_URL;
+  const saved = localStorage.getItem('aft_gas_webapp_url');
+  if (saved && validateGoogleAppsScriptUrl(saved).valid) {
+    return saved;
+  }
+  return DEFAULT_GAS_URL;
 };
 
-export const setGASUrl = (url: string): void => {
-  localStorage.setItem('aft_gas_webapp_url', url.trim());
+export const setGASUrl = (url: string): { valid: boolean; error?: string } => {
+  const check = validateGoogleAppsScriptUrl(url);
+  if (!check.valid || !check.normalized) {
+    return { valid: false, error: check.error };
+  }
+  localStorage.setItem('aft_gas_webapp_url', check.normalized);
+  return { valid: true };
 };
 
 export async function uploadPDFToGAS(file: File, subId: string, uploader: string): Promise<{ success: boolean; fileUrl?: string; error?: string }> {
   const gasUrl = getGASUrl();
-  if (!gasUrl) {
-    return { success: false, error: 'ยังไม่ได้ตั้งค่า Google Apps Script Web App URL' };
+  const check = validateGoogleAppsScriptUrl(gasUrl);
+  if (!check.valid || !check.normalized) {
+    return { success: false, error: check.error || 'URL ของ Google Apps Script ไม่ปลอดภัยหรือไม่ได้รับอนุญาต' };
   }
 
   try {

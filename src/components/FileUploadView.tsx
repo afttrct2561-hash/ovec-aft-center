@@ -14,9 +14,10 @@ import {
   Loader2,
   ExternalLink
 } from 'lucide-react';
-import { SystemAccountRecord, UploadedFileRecord } from '../types';
+import { SecuritySeverity, SystemAccountRecord, UploadedFileRecord } from '../types';
 import { uploadPDFToGAS } from '../services/gasService';
 import { ROLE_META } from '../utils/rbac';
+import { sanitizeSafeUrl, verifyPdfFileUpload } from '../utils/security';
 
 interface FileUploadViewProps {
   subId: string;
@@ -27,6 +28,12 @@ interface FileUploadViewProps {
   currentUser: SystemAccountRecord;
   canManageEvidence: boolean;
   canDeleteEvidence: boolean;
+  onSecurityEvent?: (
+    action: string,
+    category: 'auth' | 'rbac' | 'data' | 'pdpa' | 'oia' | 'defense',
+    severity: SecuritySeverity,
+    detail: string
+  ) => void;
 }
 
 export const FileUploadView: React.FC<FileUploadViewProps> = ({
@@ -38,6 +45,7 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
   currentUser,
   canManageEvidence,
   canDeleteEvidence,
+  onSecurityEvent,
 }) => {
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -52,21 +60,20 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
   // Filter files belonging to this sub-section
   const sectionFiles = uploadedFiles.filter((f) => f.subId === subId);
 
-  const validateAndSetFile = (file: File) => {
+  const validateAndSetFile = async (file: File) => {
     setUploadError(null);
     setUploadSuccess(false);
 
-    // 1. Check file type (PDF required)
-    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    if (!isPdf) {
-      setUploadError('กรุณาเลือกไฟล์เอกสารประเภท PDF เท่านั้น');
-      return;
-    }
-
-    // 2. Check file size (max 5 MB = 5 * 1024 * 1024 bytes)
-    const maxSizeBytes = 5 * 1024 * 1024;
-    if (file.size > maxSizeBytes) {
-      setUploadError('ขนาดไฟล์เกินกำหนด (สูงสุดไม่เกิน 5 MB)');
+    const check = await verifyPdfFileUpload(file);
+    if (!check.valid) {
+      setSelectedFile(null);
+      setUploadError(check.error || 'ไฟล์ไม่ผ่านการตรวจสอบความปลอดภัย');
+      onSecurityEvent?.(
+        'บล็อกการอัปโหลดไฟล์ที่ไม่ผ่านการตรวจสอบ (%PDF- Magic Byte)',
+        'defense',
+        'warning',
+        `ไฟล์ "${file.name}" (${subId}): ${check.error}`
+      );
       return;
     }
 
@@ -87,13 +94,13 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
     e.preventDefault();
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      validateAndSetFile(e.dataTransfer.files[0]);
+      void validateAndSetFile(e.dataTransfer.files[0]);
     }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      validateAndSetFile(e.target.files[0]);
+      void validateAndSetFile(e.target.files[0]);
     }
   };
 
@@ -406,7 +413,7 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
                         </button>
                         {(file.driveUrl || file.fileDataUrl) ? (
                           <a
-                            href={file.driveUrl || file.fileDataUrl}
+                            href={sanitizeSafeUrl(file.driveUrl || file.fileDataUrl)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="p-1.5 text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition cursor-pointer"
@@ -522,7 +529,7 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
             <div className="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3">
               {(previewModalFile.driveUrl || previewModalFile.fileDataUrl) && (
                 <a
-                  href={previewModalFile.driveUrl || previewModalFile.fileDataUrl}
+                  href={sanitizeSafeUrl(previewModalFile.driveUrl || previewModalFile.fileDataUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition cursor-pointer"

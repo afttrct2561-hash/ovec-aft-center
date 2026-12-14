@@ -16,6 +16,7 @@ import {
   Info
 } from 'lucide-react';
 import { StandardCriteriaItem, EvaluationItemStatus } from '../types';
+import { sanitizeSafeUrl, sanitizeTextInput } from '../utils/security';
 
 interface EvaluatorScoringModalProps {
   criterion: StandardCriteriaItem;
@@ -84,7 +85,7 @@ export const EvaluatorScoringModal: React.FC<EvaluatorScoringModalProps> = ({
       return;
     }
 
-    onSaveScore(criterion.id, score, chosenDecision, feedback);
+    onSaveScore(criterion.id, score, chosenDecision, sanitizeTextInput(feedback, 1000));
     onClose();
   };
 
@@ -153,7 +154,7 @@ export const EvaluatorScoringModal: React.FC<EvaluatorScoringModalProps> = ({
                 โฟลเดอร์หลักฐานภาพถ่าย คลิปวิดีโอ และเอกสารประกอบการประเมิน
               </p>
               <a
-                href={criterion.driveLink}
+                href={sanitizeSafeUrl(criterion.driveLink)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs transition shadow-xs cursor-pointer"

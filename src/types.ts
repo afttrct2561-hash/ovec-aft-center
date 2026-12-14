@@ -12,6 +12,9 @@ export interface SystemAccountRecord {
   id: string;
   username: string;
   password?: string;
+  passwordHash?: string;
+  passwordSalt?: string;
+  mustChangePassword?: boolean;
   fullName: string;
   role: UserRole;
   roleLabel: string;
@@ -100,6 +103,7 @@ export type NavTab =
   | 'evidenceArchive' 
   | 'evalHistory' 
   | 'accounts'
+  | 'legalSecurity'
   | 'manual';
 
 export type ActiveMenu =
@@ -270,4 +274,58 @@ export interface SandboxBackupData {
   clubUsers: ClubUserRecord[];
   outstandingMembers: OutstandingMemberRecord[];
   evaluationRequests: EvaluationRequest[];
+}
+
+export interface PDPAConsentRecord {
+  userId: string;
+  username: string;
+  policyVersion: string;
+  essentialAccepted: boolean;
+  activityMediaAccepted: boolean;
+  acceptedAt: string;
+}
+
+export type DSARRequestType =
+  | 'ขอเข้าถึงและรับสำเนาข้อมูล (ม.30)'
+  | 'ขอแก้ไขข้อมูลให้ถูกต้อง (ม.35)'
+  | 'ขอระงับการใช้ข้อมูล (ม.34)'
+  | 'ขอลบหรือทำลายข้อมูล (ม.33)'
+  | 'ขอถอนความยินยอม (ม.19)';
+
+export interface DSARRequest {
+  id: string;
+  trackingNo: string;
+  requesterUserId: string;
+  requesterName: string;
+  requesterUsername: string;
+  requestType: DSARRequestType;
+  details: string;
+  status: 'รอดำเนินการ' | 'กำลังตรวจสอบ' | 'ดำเนินการแล้วเสร็จ' | 'ปฏิเสธตามข้อยกเว้นกฎหมาย';
+  submittedAt: string;
+  adminNote?: string;
+}
+
+export interface OIAInfoRequest {
+  id: string;
+  trackingNo: string;
+  requesterName: string;
+  requesterContact: string;
+  sectionRef: 'มาตรา 7 (เผยแพร่ทั่วไป)' | 'มาตรา 9 (จัดไว้ให้ตรวจดู)' | 'มาตรา 11 (คำขอเฉพาะราย)';
+  topic: string;
+  purpose: string;
+  status: 'รับคำขอแล้ว' | 'อนุญาตเปิดเผยข้อมูล' | 'เปิดเผยบางส่วน (ปิดบังข้อมูลส่วนบุคคล ม.24)' | 'ปฏิเสธตาม ม.14-15';
+  submittedAt: string;
+  officerRemark?: string;
+}
+
+export type SecuritySeverity = 'info' | 'warning' | 'critical';
+
+export interface SecurityAuditLog {
+  id: string;
+  timestamp: string;
+  actor: string;
+  action: string;
+  category: 'auth' | 'rbac' | 'pdpa' | 'oia' | 'defense' | 'data';
+  severity: SecuritySeverity;
+  detail: string;
 }

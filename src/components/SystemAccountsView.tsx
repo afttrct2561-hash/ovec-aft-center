@@ -17,14 +17,26 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react';
-import { SystemAccountRecord, UserRole } from '../types';
+import { SecuritySeverity, SystemAccountRecord, UserRole } from '../types';
 import { ROLE_META } from '../utils/rbac';
+import {
+  evaluatePasswordStrength,
+  hashPassword,
+  maskPhoneNumber,
+  sanitizeTextInput,
+} from '../utils/security';
 
 interface SystemAccountsViewProps {
   accounts: SystemAccountRecord[];
   setAccounts: React.Dispatch<React.SetStateAction<SystemAccountRecord[]>>;
   currentUser: SystemAccountRecord;
   onSwitchAccount: (account: SystemAccountRecord) => void;
+  onAuditLog?: (
+    action: string,
+    category: 'auth' | 'rbac' | 'data' | 'pdpa' | 'oia' | 'defense',
+    severity: SecuritySeverity,
+    detail: string
+  ) => void;
 }
 
 export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
@@ -32,6 +44,7 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
   setAccounts,
   currentUser,
   onSwitchAccount,
+  onAuditLog,
 }) => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [filterRole, setFilterRole] = useState<string>('all');
@@ -73,7 +86,7 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
     setEditingId(null);
     setFormError(null);
     setFormUsername('');
-    setFormPassword('123456');
+    setFormPassword('');
     setShowFormPassword(false);
     setFormFullName('');
     setFormRole('staff');
@@ -103,17 +116,24 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
 
   const handleConfirmDelete = (id: string) => {
     if (id === currentUser.id) return;
+    const target = accounts.find((a) => a.id === id);
     setAccounts((prev) => prev.filter((a) => a.id !== id));
     setConfirmDeleteId(null);
+    onAuditLog?.(
+      'ลบบัญชีผู้ใช้งานระบบ',
+      'rbac',
+      'warning',
+      `ลบบัญชี ${target?.username || id} (${target?.fullName || '-'})`
+    );
     notifyStatus('ลบบัญชีผู้ใช้งานออกจากระบบเรียบร้อยแล้ว');
   };
 
-  const handleSaveAccount = (e: React.FormEvent) => {
+  const handleSaveAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
-    const trimmedUsername = formUsername.trim();
-    const trimmedFullName = formFullName.trim();
+    const trimmedUsername = sanitizeTextInput(formUsername, 100);
+    const trimmedFullName = sanitizeTextInput(formFullName, 120);
     const trimmedPassword = formPassword.trim();
 
     if (!trimmedUsername || !trimmedFullName) {
@@ -129,52 +149,81 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
       return;
     }
 
-    if (!editingId && trimmedPassword.length < 4) {
-      setFormError('กรุณากำหนดรหัสผ่านเริ่มต้นอย่างน้อย 4 ตัวอักษร');
-      return;
+    if (!editingId) {
+      const strength = evaluatePasswordStrength(trimmedPassword);
+      if (!strength.isAcceptable) {
+        setFormError(`รหัสผ่านไม่ผ่านเกณฑ์ความปลอดภัย: ${strength.issues.join(', ')}`);
+        return;
+      }
     }
 
-    if (editingId && trimmedPassword && trimmedPassword.length < 4) {
-      setFormError('หากต้องการเปลี่ยนรหัสผ่าน ต้องมีอย่างน้อย 4 ตัวอักษร');
-      return;
+    if (editingId && trimmedPassword) {
+      const strength = evaluatePasswordStrength(trimmedPassword);
+      if (!strength.isAcceptable) {
+        setFormError(`รหัสผ่านใหม่ไม่ผ่านเกณฑ์ความปลอดภัย: ${strength.issues.join(', ')}`);
+        return;
+      }
     }
 
     if (editingId) {
+      const hashed = trimmedPassword ? await hashPassword(trimmedPassword) : null;
       setAccounts((prev) =>
-        prev.map((acc) =>
-          acc.id === editingId
-            ? {
-                ...acc,
-                username: trimmedUsername,
-                password: trimmedPassword ? trimmedPassword : acc.password || '123456',
-                fullName: trimmedFullName,
-                role: formRole,
-                roleLabel: formRoleLabel,
-                departmentOrClub: formDept.trim() || '-',
-                email: formEmail.trim() || trimmedUsername,
-                phone: formPhone.trim() || '-',
-                status: formStatus,
-              }
-            : acc
-        )
+        prev.map((acc) => {
+          if (acc.id !== editingId) return acc;
+          const nextAcc: SystemAccountRecord = {
+            ...acc,
+            username: trimmedUsername,
+            fullName: trimmedFullName,
+            role: formRole,
+            roleLabel: formRoleLabel,
+            departmentOrClub: sanitizeTextInput(formDept, 160) || '-',
+            email: sanitizeTextInput(formEmail, 120) || trimmedUsername,
+            phone: sanitizeTextInput(formPhone, 40) || '-',
+            status: formStatus,
+            ...(hashed
+              ? {
+                  passwordHash: hashed.hash,
+                  passwordSalt: hashed.salt,
+                  mustChangePassword: false,
+                }
+              : {}),
+          };
+          delete nextAcc.password;
+          return nextAcc;
+        })
+      );
+      onAuditLog?.(
+        hashed ? 'แก้ไขข้อมูลและรีเซ็ตรหัสผ่านบัญชี' : 'แก้ไขข้อมูลสิทธิ์บัญชีผู้ใช้งาน',
+        'rbac',
+        formStatus === 'ระงับการใช้งาน' ? 'warning' : 'info',
+        `บัญชี ${trimmedUsername} • สิทธิ์ ${formRoleLabel} • สถานะ ${formStatus}`
       );
       notifyStatus(`บันทึกข้อมูลบัญชี "${trimmedFullName}" เรียบร้อยแล้ว`);
     } else {
+      const hashed = await hashPassword(trimmedPassword);
       const newAcc: SystemAccountRecord = {
         id: `acc-${Date.now()}`,
         username: trimmedUsername,
-        password: trimmedPassword,
+        passwordHash: hashed.hash,
+        passwordSalt: hashed.salt,
+        mustChangePassword: false,
         fullName: trimmedFullName,
         role: formRole,
         roleLabel: formRoleLabel,
-        departmentOrClub: formDept.trim() || 'วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง',
-        email: formEmail.trim() || trimmedUsername,
-        phone: formPhone.trim() || '-',
+        departmentOrClub: sanitizeTextInput(formDept, 160) || 'วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง',
+        email: sanitizeTextInput(formEmail, 120) || trimmedUsername,
+        phone: sanitizeTextInput(formPhone, 40) || '-',
         status: formStatus,
         lastLogin: 'ยังไม่เคยเข้าสู่ระบบ',
       };
       setAccounts((prev) => [newAcc, ...prev]);
-      notifyStatus(`เพิ่มบัญชี "${trimmedFullName}" เรียบร้อยแล้ว สามารถใช้เข้าสู่ระบบได้ทันที`);
+      onAuditLog?.(
+        'สร้างบัญชีผู้ใช้งานใหม่',
+        'rbac',
+        'info',
+        `เพิ่มบัญชี ${trimmedUsername} (${formRoleLabel})`
+      );
+      notifyStatus(`เพิ่มบัญชี "${trimmedFullName}" (เข้ารหัส SHA-256 Salted) เรียบร้อยแล้ว`);
     }
 
     setIsModalOpen(false);
@@ -283,8 +332,9 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
                         )}
                       </div>
                       <div className="font-mono text-[11px] text-blue-800">{acc.username}</div>
-                      <div className="font-mono text-[10px] text-slate-400">
-                        รหัสผ่าน: {acc.password || '123456'}
+                      <div className="font-mono text-[10px] text-emerald-700 flex items-center gap-1 mt-0.5">
+                        <ShieldCheck className="w-3 h-3" />
+                        <span>SHA-256 Salted (เข้ารหัสแล้ว)</span>
                       </div>
                     </td>
                     <td className="p-3.5">
@@ -302,7 +352,7 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
                     </td>
                     <td className="p-3.5 text-slate-600 font-mono text-xs whitespace-nowrap">
                       <div>{acc.lastLogin}</div>
-                      <div className="text-[11px] text-slate-400">{acc.phone}</div>
+                      <div className="text-[11px] text-slate-400">{maskPhoneNumber(acc.phone)}</div>
                     </td>
                     <td className="p-3.5">
                       <span
@@ -465,7 +515,7 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
                     <input
                       type={showFormPassword ? 'text' : 'password'}
                       required={!editingId}
-                      placeholder={editingId ? 'กรอกเพื่อรีเซ็ตรหัสผ่าน' : 'อย่างน้อย 4 ตัวอักษร'}
+                      placeholder={editingId ? 'กรอกเพื่อรีเซ็ตรหัสผ่าน (8+ ตัว)' : 'อย่างน้อย 8 ตัว (ตัวอักษร+เลข)'}
                       value={formPassword}
                       onChange={(e) => setFormPassword(e.target.value)}
                       className="w-full p-2.5 pr-9 border border-slate-300 rounded-xl bg-slate-50 font-mono text-xs"

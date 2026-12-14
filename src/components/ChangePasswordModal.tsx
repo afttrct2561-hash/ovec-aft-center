@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { X, KeyRound, CheckCircle2, AlertCircle, UserCheck, Shield } from 'lucide-react';
+import { X, KeyRound, CheckCircle2, AlertCircle, UserCheck, ShieldCheck } from 'lucide-react';
 import { SystemAccountRecord } from '../types';
 import { ROLE_META } from '../utils/rbac';
+import { evaluatePasswordStrength, verifyAccountPassword } from '../utils/security';
 
 interface ChangePasswordModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentUser: SystemAccountRecord;
-  onUpdatePassword: (accountId: string, newPassword: string) => void;
+  onUpdatePassword: (accountId: string, newPassword: string) => Promise<void> | void;
   onLogout: () => void;
 }
 
@@ -23,35 +24,49 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
   const [confirmPassword, setConfirmPassword] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<boolean>(false);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
 
   if (!isOpen) return null;
 
   const meta = ROLE_META[currentUser.role];
+  const strength = evaluatePasswordStrength(newPassword);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccess(false);
 
-    const actualPassword = currentUser.password || '123456';
-    if (currentPassword.trim() !== actualPassword) {
+    if (!currentPassword.trim()) {
+      setError('กรุณากรอกรหัสผ่านปัจจุบัน');
+      return;
+    }
+
+    const verified = await verifyAccountPassword(currentUser, currentPassword.trim());
+    if (!verified) {
       setError('รหัสผ่านปัจจุบันไม่ถูกต้อง');
       return;
     }
-    if (newPassword.trim().length < 4) {
-      setError('รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร');
+
+    if (!strength.isAcceptable) {
+      setError(`รหัสผ่านใหม่ยังไม่ปลอดภัยเพียงพอ: ${strength.issues.join(', ')}`);
       return;
     }
+
     if (newPassword.trim() !== confirmPassword.trim()) {
       setError('ยืนยันรหัสผ่านใหม่ไม่ตรงกัน');
       return;
     }
 
-    onUpdatePassword(currentUser.id, newPassword.trim());
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setSuccess(true);
+    setIsSaving(true);
+    try {
+      await onUpdatePassword(currentUser.id, newPassword.trim());
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setSuccess(true);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -72,7 +87,6 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
         </div>
 
         <div className="p-5 space-y-4 text-xs sm:text-sm">
-          {/* Profile Summary */}
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="font-bold text-slate-900 text-sm">{currentUser.fullName}</span>
@@ -82,14 +96,18 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
             </div>
             <p className="font-mono text-xs text-blue-800">{currentUser.username}</p>
             <p className="text-xs text-slate-600">{currentUser.departmentOrClub}</p>
-            <p className="text-[11px] text-slate-400 font-mono">
-              เข้าสู่ระบบล่าสุด: {currentUser.lastLogin}
-            </p>
+            <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+              <span>เข้าสู่ระบบล่าสุด: {currentUser.lastLogin}</span>
+              <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                SHA-256 Salted
+              </span>
+            </div>
           </div>
 
           {error && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
@@ -97,14 +115,14 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
           {success && (
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>เปลี่ยนรหัสผ่านเรียบร้อยแล้ว ใช้รหัสผ่านใหม่ในการเข้าสู่ระบบครั้งถัดไปได้ทันที</span>
+              <span>เปลี่ยนรหัสผ่านและเข้ารหัสแบบ SHA-256 เรียบร้อยแล้ว</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-3 border-t border-slate-200 pt-4">
             <div className="flex items-center gap-1.5 font-bold text-slate-800 text-xs">
               <KeyRound className="w-4 h-4 text-[#d97706]" />
-              <span>เปลี่ยนรหัสผ่านส่วนตัว</span>
+              <span>เปลี่ยนรหัสผ่านส่วนตัว (นโยบายความปลอดภัย 8+ ตัวอักษร)</span>
             </div>
 
             <div>
@@ -116,6 +134,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="กรอกรหัสผ่านเดิม"
+                autoComplete="current-password"
                 className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 font-mono text-xs"
               />
             </div>
@@ -129,7 +148,8 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="อย่างน้อย 4 ตัวอักษร"
+                  placeholder="อย่างน้อย 8 ตัว (ตัวอักษร+เลข)"
+                  autoComplete="new-password"
                   className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 font-mono text-xs"
                 />
               </div>
@@ -143,10 +163,29 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="กรอกอีกครั้ง"
+                  autoComplete="new-password"
                   className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 font-mono text-xs"
                 />
               </div>
             </div>
+
+            {newPassword.length > 0 && (
+              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-600 font-semibold">ความแข็งแรงรหัสผ่าน:</span>
+                  <span className="font-bold text-slate-800">{strength.label}</span>
+                </div>
+                <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full transition-all ${strength.colorClass.split(' ')[0]}`}
+                    style={{ width: `${Math.max(15, (strength.score + 1) * 20)}%` }}
+                  />
+                </div>
+                {strength.issues.length > 0 && (
+                  <p className="text-rose-700">{strength.issues.join(' • ')}</p>
+                )}
+              </div>
+            )}
 
             <div className="pt-2 flex items-center justify-between gap-2">
               <button
@@ -167,9 +206,10 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#0d2850] hover:bg-blue-900 text-white rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
+                  disabled={isSaving}
+                  className="px-4 py-2 bg-[#0d2850] hover:bg-blue-900 text-white rounded-xl text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-60"
                 >
-                  บันทึกรหัสผ่านใหม่
+                  {isSaving ? 'กำลังบันทึก...' : 'บันทึกรหัสผ่านใหม่'}
                 </button>
               </div>
             </div>

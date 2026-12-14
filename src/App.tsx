@@ -20,6 +20,8 @@ import { OfficialFormsView } from './components/OfficialFormsView';
 import { OfficialFormPages } from './components/forms/OfficialFormPages';
 import { LoginView } from './components/LoginView';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
+import { PDPAConsentModal } from './components/PDPAConsentModal';
+import { LegalComplianceView } from './components/LegalComplianceView';
 import {
   DEFAULT_OFFICIAL_FORMS_STATE,
   OfficialFormId,
@@ -38,6 +40,12 @@ import {
   EvaluationItemStatus,
   SandboxBackupData,
   SystemAccountRecord,
+  PDPAConsentRecord,
+  DSARRequest,
+  DSARRequestType,
+  OIAInfoRequest,
+  SecurityAuditLog,
+  SecuritySeverity,
 } from './types';
 
 import {
@@ -50,8 +58,24 @@ import {
 } from './data/mockData';
 import { INITIAL_SYSTEM_ACCOUNTS } from './data/mockAccounts';
 import { canAccessTab, getRolePermissions, ROLE_META } from './utils/rbac';
+import {
+  IDLE_TIMEOUT_MS,
+  IDLE_WARNING_MS,
+  PDPA_POLICY_VERSION,
+  appendSecurityAuditLog,
+  clearSessionSignature,
+  createSessionSignature,
+  getSecurityAuditLogs,
+  hashPassword,
+  sanitizeTextInput,
+  saveSessionSignature,
+  verifySessionSignature,
+} from './utils/security';
 
 const SESSION_STORAGE_KEY = 'aft_center_session_user_id';
+const PDPA_CONSENTS_STORAGE_KEY = 'aft_pdpa_consents';
+const DSAR_STORAGE_KEY = 'aft_pdpa_dsar_requests';
+const OIA_STORAGE_KEY = 'aft_oia_requests';
 
 function formatNowTimestamp(): string {
   const now = new Date();
@@ -72,6 +96,11 @@ function loadNormalizedAccounts(): SystemAccountRecord[] {
       return INITIAL_SYSTEM_ACCOUNTS;
     }
     return parsed.map((acc: SystemAccountRecord) => {
+      if (acc.passwordHash && acc.passwordSalt) {
+        const cleaned = { ...acc };
+        delete cleaned.password;
+        return cleaned;
+      }
       if (acc.password) return acc;
       const seed = INITIAL_SYSTEM_ACCOUNTS.find((s) => s.id === acc.id || s.username === acc.username);
       return {
@@ -93,6 +122,8 @@ export default function App() {
   const [isGASConfigOpen, setIsGASConfigOpen] = useState<boolean>(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(false);
   const [selectedFormId, setSelectedFormId] = useState<OfficialFormId>('memo-plan');
+  const [idleCountdownSeconds, setIdleCountdownSeconds] = useState<number | null>(null);
+  const lastActivityRef = React.useRef<number>(Date.now());
 
   // Authenticated session user ID (null = show LoginView)
   const [sessionUserId, setSessionUserId] = useState<string | null>(() => {
@@ -101,6 +132,35 @@ export default function App() {
       sessionStorage.getItem(SESSION_STORAGE_KEY) ||
       null
     );
+  });
+
+  const [auditLogs, setAuditLogs] = useState<SecurityAuditLog[]>(() => getSecurityAuditLogs());
+
+  const [pdpaConsents, setPdpaConsents] = useState<Record<string, PDPAConsentRecord>>(() => {
+    try {
+      const raw = localStorage.getItem(PDPA_CONSENTS_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const [dsarRequests, setDsarRequests] = useState<DSARRequest[]>(() => {
+    try {
+      const raw = localStorage.getItem(DSAR_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [oiaRequests, setOiaRequests] = useState<OIAInfoRequest[]>(() => {
+    try {
+      const raw = localStorage.getItem(OIA_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [officialFormsData, setOfficialFormsData] = useState<OfficialFormsState>(() => {
@@ -204,6 +264,127 @@ export default function App() {
 
   const effectivePermissions = getRolePermissions(effectiveRole);
 
+  const recordSecurityEvent = (
+    actor: string,
+    action: string,
+    category: SecurityAuditLog['category'],
+    severity: SecuritySeverity,
+    detail: string
+  ) => {
+    const updated = appendSecurityAuditLog(actor, action, category, severity, detail);
+    setAuditLogs(updated);
+  };
+
+  // Auto-migrate any plaintext passwords to salted SHA-256 hashes (zero plaintext in localStorage)
+  useEffect(() => {
+    const needsMigration = accounts.some((a) => !a.passwordHash || !a.passwordSalt || Boolean(a.password));
+    if (!needsMigration) return;
+
+    let cancelled = false;
+    const migrate = async () => {
+      const migrated = await Promise.all(
+        accounts.map(async (acc) => {
+          if (acc.passwordHash && acc.passwordSalt) {
+            const copy = { ...acc };
+            delete copy.password;
+            return copy;
+          }
+          const rawPass = acc.password || '123456';
+          const hashed = await hashPassword(rawPass);
+          const copy: SystemAccountRecord = {
+            ...acc,
+            passwordHash: hashed.hash,
+            passwordSalt: hashed.salt,
+            mustChangePassword: false,
+          };
+          delete copy.password;
+          return copy;
+        })
+      );
+      if (!cancelled) {
+        setAccounts(migrated);
+      }
+    };
+    void migrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [accounts]);
+
+  // Verify tamper-evident Session Integrity Signature on load / user change
+  useEffect(() => {
+    if (!currentUser) return;
+    let cancelled = false;
+    const verify = async () => {
+      const useLocal = Boolean(localStorage.getItem(SESSION_STORAGE_KEY));
+      const valid = await verifySessionSignature(currentUser.id, currentUser.role, useLocal);
+      if (!valid && !cancelled) {
+        recordSecurityEvent(
+          currentUser.username,
+          'ตรวจพบการแก้ไข Session โดยไม่ผ่านการยืนยันตัวตน',
+          'defense',
+          'critical',
+          'ลายเซ็น Session ไม่ตรงกับบัญชีในเครื่อง ระบบยุติเซสชันอัตโนมัติเพื่อความปลอดภัย'
+        );
+        clearSessionSignature();
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        sessionStorage.removeItem(SESSION_STORAGE_KEY);
+        setSessionUserId(null);
+        setPreviewRole(null);
+      }
+    };
+    void verify();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, currentUser?.role]);
+
+  // 30-Minute Idle Auto-Logout + 60s Warning Guard
+  useEffect(() => {
+    if (!currentUser) {
+      setIdleCountdownSeconds(null);
+      return;
+    }
+
+    lastActivityRef.current = Date.now();
+
+    const bumpActivity = () => {
+      lastActivityRef.current = Date.now();
+      setIdleCountdownSeconds((prev) => (prev !== null ? null : prev));
+    };
+
+    const events = ['mousemove', 'keydown', 'mousedown', 'touchstart', 'scroll'];
+    events.forEach((ev) => window.addEventListener(ev, bumpActivity, { passive: true }));
+
+    const interval = window.setInterval(() => {
+      const elapsed = Date.now() - lastActivityRef.current;
+      if (elapsed >= IDLE_TIMEOUT_MS) {
+        recordSecurityEvent(
+          currentUser.username,
+          'ออกจากระบบอัตโนมัติ (Idle Session Timeout 30 นาที)',
+          'auth',
+          'info',
+          'ไม่มีการใช้งานระบบเกินระยะเวลาที่กำหนด ระบบตัดการเชื่อมต่อเพื่อคุ้มครองข้อมูล PDPA'
+        );
+        clearSessionSignature();
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        sessionStorage.removeItem(SESSION_STORAGE_KEY);
+        setSessionUserId(null);
+        setPreviewRole(null);
+        setIsProfileModalOpen(false);
+        setIsSidebarOpenMobile(false);
+        setIdleCountdownSeconds(null);
+      } else if (elapsed >= IDLE_TIMEOUT_MS - IDLE_WARNING_MS) {
+        setIdleCountdownSeconds(Math.max(1, Math.ceil((IDLE_TIMEOUT_MS - elapsed) / 1000)));
+      }
+    }, 1000);
+
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, bumpActivity));
+      window.clearInterval(interval);
+    };
+  }, [currentUser?.id]);
+
   // Persist states to localStorage
   useEffect(() => {
     localStorage.setItem('aft_center_projects', JSON.stringify(projects));
@@ -230,8 +411,26 @@ export default function App() {
   }, [criteriaList]);
 
   useEffect(() => {
-    localStorage.setItem('aft_center_accounts', JSON.stringify(accounts));
+    const sanitized = accounts.map((acc) => {
+      if (!acc.passwordHash || !acc.passwordSalt) return acc;
+      const copy = { ...acc };
+      delete copy.password;
+      return copy;
+    });
+    localStorage.setItem('aft_center_accounts', JSON.stringify(sanitized));
   }, [accounts]);
+
+  useEffect(() => {
+    localStorage.setItem(PDPA_CONSENTS_STORAGE_KEY, JSON.stringify(pdpaConsents));
+  }, [pdpaConsents]);
+
+  useEffect(() => {
+    localStorage.setItem(DSAR_STORAGE_KEY, JSON.stringify(dsarRequests));
+  }, [dsarRequests]);
+
+  useEffect(() => {
+    localStorage.setItem(OIA_STORAGE_KEY, JSON.stringify(oiaRequests));
+  }, [oiaRequests]);
 
   useEffect(() => {
     try {
@@ -250,8 +449,11 @@ export default function App() {
   }, [currentUser, effectiveRole, currentTab]);
 
   // Auth Handlers
-  const handleLoginSuccess = (account: SystemAccountRecord, rememberSession: boolean) => {
+  const handleLoginSuccess = async (account: SystemAccountRecord, rememberSession: boolean) => {
     const timestamp = formatNowTimestamp();
+    const sig = await createSessionSignature(account.id, account.role);
+    saveSessionSignature(sig, rememberSession);
+
     setAccounts((prev) =>
       prev.map((a) => (a.id === account.id ? { ...a, lastLogin: timestamp } : a))
     );
@@ -264,28 +466,201 @@ export default function App() {
       localStorage.removeItem(SESSION_STORAGE_KEY);
     }
 
+    lastActivityRef.current = Date.now();
     setSessionUserId(account.id);
     setPreviewRole(null);
     setCurrentTab(ROLE_META[account.role]?.defaultTab || 'home');
+
+    recordSecurityEvent(
+      account.username,
+      'เข้าสู่ระบบสำเร็จ',
+      'auth',
+      'info',
+      `เข้าสู่ระบบด้วยสิทธิ์ ${ROLE_META[account.role]?.shortLabel || account.role} (${account.fullName})`
+    );
   };
 
   const handleLogout = () => {
+    if (currentUser) {
+      recordSecurityEvent(
+        currentUser.username,
+        'ออกจากระบบด้วยตนเอง',
+        'auth',
+        'info',
+        `ผู้ใช้งาน ${currentUser.fullName} ออกจากระบบเรียบร้อยแล้ว`
+      );
+    }
+    clearSessionSignature();
     localStorage.removeItem(SESSION_STORAGE_KEY);
     sessionStorage.removeItem(SESSION_STORAGE_KEY);
     setSessionUserId(null);
     setPreviewRole(null);
     setIsProfileModalOpen(false);
     setIsSidebarOpenMobile(false);
+    setIdleCountdownSeconds(null);
   };
 
   const handleSwitchAccount = (account: SystemAccountRecord) => {
     const useLocal = Boolean(localStorage.getItem(SESSION_STORAGE_KEY));
-    handleLoginSuccess(account, useLocal);
+    if (currentUser) {
+      recordSecurityEvent(
+        currentUser.username,
+        'สลับบัญชีเข้าใช้งานในนามผู้ใช้อื่น',
+        'rbac',
+        'warning',
+        `เปลี่ยนจาก ${currentUser.username} ไปยัง ${account.username} (${account.roleLabel})`
+      );
+    }
+    void handleLoginSuccess(account, useLocal);
   };
 
-  const handleUpdateUserPassword = (accountId: string, newPassword: string) => {
+  const handleUpdateUserPassword = async (accountId: string, newPassword: string) => {
+    const hashed = await hashPassword(newPassword);
+    const target = accounts.find((a) => a.id === accountId);
     setAccounts((prev) =>
-      prev.map((a) => (a.id === accountId ? { ...a, password: newPassword } : a))
+      prev.map((a) => {
+        if (a.id !== accountId) return a;
+        const copy: SystemAccountRecord = {
+          ...a,
+          passwordHash: hashed.hash,
+          passwordSalt: hashed.salt,
+          mustChangePassword: false,
+        };
+        delete copy.password;
+        return copy;
+      })
+    );
+    recordSecurityEvent(
+      target?.username || accountId,
+      'เปลี่ยนรหัสผ่านส่วนตัวสำเร็จ',
+      'auth',
+      'info',
+      'อัปเดตรหัสผ่านใหม่พร้อมเข้ารหัส SHA-256 Salted เรียบร้อยแล้ว'
+    );
+  };
+
+  // PDPA & OIA Handlers
+  const handleAcceptPDPA = (activityMediaAccepted: boolean) => {
+    if (!currentUser) return;
+    const rec: PDPAConsentRecord = {
+      userId: currentUser.id,
+      username: currentUser.username,
+      policyVersion: PDPA_POLICY_VERSION,
+      acceptedAt: formatNowTimestamp(),
+      essentialAccepted: true,
+      activityMediaAccepted,
+    };
+    setPdpaConsents((prev) => ({ ...prev, [currentUser.id]: rec }));
+    recordSecurityEvent(
+      currentUser.username,
+      'บันทึกความยินยอมตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)',
+      'pdpa',
+      'info',
+      `เวอร์ชัน ${PDPA_POLICY_VERSION} • เผยแพร่ภาพ/ผลงานกิจกรรม: ${activityMediaAccepted ? 'ยินยอม' : 'ไม่ยินยอม'}`
+    );
+  };
+
+  const handleSubmitDSAR = (type: DSARRequestType, details: string) => {
+    if (!currentUser) return;
+    const trackingNo = `DSAR-${new Date().getFullYear() + 543}-${String(dsarRequests.length + 1).padStart(4, '0')}`;
+    const req: DSARRequest = {
+      id: `dsar-${Date.now()}`,
+      trackingNo,
+      requesterUserId: currentUser.id,
+      requesterName: currentUser.fullName,
+      requesterUsername: currentUser.username,
+      requestType: type,
+      details: sanitizeTextInput(details, 1000),
+      status: 'รอดำเนินการ',
+      submittedAt: formatNowTimestamp(),
+    };
+    setDsarRequests((prev) => [req, ...prev]);
+    recordSecurityEvent(
+      currentUser.username,
+      `ยื่นคำร้องใช้สิทธิเจ้าของข้อมูล (${type})`,
+      'pdpa',
+      'info',
+      `เลขคำร้อง ${trackingNo}`
+    );
+  };
+
+  const handleUpdateDSARStatus = (
+    id: string,
+    status: DSARRequest['status'],
+    adminNote: string
+  ) => {
+    if (!currentUser) return;
+    setDsarRequests((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              status,
+              adminNote: sanitizeTextInput(adminNote, 500),
+            }
+          : r
+      )
+    );
+    recordSecurityEvent(
+      currentUser.username,
+      `พิจารณาคำร้อง DSAR (${status})`,
+      'pdpa',
+      'info',
+      `คำร้อง ${id} • หมายเหตุ: ${sanitizeTextInput(adminNote, 150) || '-'}`
+    );
+  };
+
+  const handleSubmitOIA = (
+    sectionRef: OIAInfoRequest['sectionRef'],
+    topic: string,
+    purpose: string
+  ) => {
+    if (!currentUser) return;
+    const trackingNo = `OIA-${new Date().getFullYear() + 543}-${String(oiaRequests.length + 1).padStart(4, '0')}`;
+    const req: OIAInfoRequest = {
+      id: `oia-${Date.now()}`,
+      trackingNo,
+      requesterName: currentUser.fullName,
+      requesterContact: `${currentUser.email || currentUser.username} (${ROLE_META[currentUser.role]?.shortLabel || currentUser.roleLabel})`,
+      sectionRef,
+      topic: sanitizeTextInput(topic, 200),
+      purpose: sanitizeTextInput(purpose, 800),
+      status: 'รับคำขอแล้ว',
+      submittedAt: formatNowTimestamp(),
+    };
+    setOiaRequests((prev) => [req, ...prev]);
+    recordSecurityEvent(
+      currentUser.username,
+      `ยื่นคำขอข้อมูลข่าวสารของราชการ (${sectionRef})`,
+      'oia',
+      'info',
+      `หัวข้อ: ${req.topic} (${trackingNo})`
+    );
+  };
+
+  const handleUpdateOIAStatus = (
+    id: string,
+    status: OIAInfoRequest['status'],
+    officerRemark: string
+  ) => {
+    if (!currentUser) return;
+    setOiaRequests((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              status,
+              officerRemark: sanitizeTextInput(officerRemark, 500),
+            }
+          : r
+      )
+    );
+    recordSecurityEvent(
+      currentUser.username,
+      `อัปเดตสถานะคำขอข้อมูลข่าวสารฯ (${status})`,
+      'oia',
+      'info',
+      `คำขอ ${id}`
     );
   };
 
@@ -455,10 +830,16 @@ export default function App() {
     return (
       <LoginView
         accounts={accounts}
-        onLoginSuccess={handleLoginSuccess}
+        onLoginSuccess={(acc, remember) => {
+          void handleLoginSuccess(acc, remember);
+        }}
+        onLogSecurityEvent={recordSecurityEvent}
       />
     );
   }
+
+  const userConsent = pdpaConsents[currentUser.id] || null;
+  const requiresConsent = !userConsent || userConsent.policyVersion !== PDPA_POLICY_VERSION;
 
   const pendingReportsCount = projects.filter((p) => p.status === 'รอการรายงานผล').length;
   const currentEvalRequest = evaluationRequests[0];
@@ -475,10 +856,20 @@ export default function App() {
         currentUser={currentUser}
         effectiveRole={effectiveRole}
         previewRole={previewRole}
-        onPreviewRoleChange={(r) => setPreviewRole(r)}
+        onPreviewRoleChange={(r) => {
+          setPreviewRole(r);
+          recordSecurityEvent(
+            currentUser.username,
+            r ? `สลับมุมมองทดสอบสิทธิ์เป็น ${ROLE_META[r].shortLabel}` : 'กลับสู่มุมมองสิทธิ์แอดมินปกติ',
+            'rbac',
+            'info',
+            `บัญชี ${currentUser.fullName}`
+          );
+        }}
         onOpenProfileModal={() => setIsProfileModalOpen(true)}
         onLogout={handleLogout}
         onOpenPrintSAR={() => setIsPrintSAROpen(true)}
+        onOpenLegalSecurity={() => handleSelectTab('legalSecurity')}
         onToggleSidebarMobile={() => setIsSidebarOpenMobile((prev) => !prev)}
       />
 
@@ -571,6 +962,7 @@ export default function App() {
                     {currentTab === 'evidenceArchive' && 'คลังเอกสารหลักฐาน (ผป.1-1 ถึง ผป.9)'}
                     {currentTab === 'evalHistory' && 'ผลการประเมินย้อนหลัง'}
                     {currentTab === 'accounts' && 'จัดการสิทธิ์ & บัญชีผู้ใช้งานระบบ (RBAC)'}
+                    {currentTab === 'legalSecurity' && 'นโยบาย PDPA พ.ร.บ. ข้อมูลข่าวสารฯ และความปลอดภัยไซเบอร์'}
                     {currentTab === 'manual' && 'คู่มือการใช้งานระบบ'}
                   </span>
                 </>
@@ -634,6 +1026,7 @@ export default function App() {
               setClubUsers={setClubUsers}
               outstandingMembers={outstandingMembers}
               setOutstandingMembers={setOutstandingMembers}
+              canManageUsers={effectivePermissions.canManageAccounts}
             />
           )}
 
@@ -648,6 +1041,9 @@ export default function App() {
               currentUser={currentUser}
               canManageEvidence={effectivePermissions.canManageEvidence}
               canDeleteEvidence={effectivePermissions.canDeleteEvidence}
+              onSecurityEvent={(action, category, severity, detail) =>
+                recordSecurityEvent(currentUser.username, action, category, severity, detail)
+              }
             />
           )}
 
@@ -659,12 +1055,78 @@ export default function App() {
               setAccounts={setAccounts}
               currentUser={currentUser}
               onSwitchAccount={handleSwitchAccount}
+              onAuditLog={(action, category, severity, detail) =>
+                recordSecurityEvent(currentUser.username, action, category, severity, detail)
+              }
+            />
+          )}
+
+          {currentTab === 'legalSecurity' && (
+            <LegalComplianceView
+              currentUser={currentUser}
+              effectiveRole={effectiveRole}
+              consentRecord={userConsent}
+              onUpdateConsent={handleAcceptPDPA}
+              dsarRequests={dsarRequests}
+              onSubmitDSAR={handleSubmitDSAR}
+              onUpdateDSARStatus={handleUpdateDSARStatus}
+              oiaRequests={oiaRequests}
+              onSubmitOIA={handleSubmitOIA}
+              onUpdateOIAStatus={handleUpdateOIAStatus}
+              auditLogs={auditLogs}
+              projects={projects}
+              onNavigateTab={handleSelectTab}
             />
           )}
 
           {currentTab === 'manual' && <ManualView />}
         </main>
       </div>
+
+      {/* Blocking PDPA Consent Modal on First Login / New Policy Version */}
+      <PDPAConsentModal
+        isOpen={requiresConsent}
+        userName={currentUser.fullName}
+        initialMediaConsent={userConsent?.activityMediaAccepted ?? true}
+        onAccept={handleAcceptPDPA}
+        onDeclineAndLogout={handleLogout}
+      />
+
+      {/* 30-Minute Idle Auto-Logout Warning Modal */}
+      {idleCountdownSeconds !== null && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 font-['Prompt',sans-serif]">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-amber-300 overflow-hidden">
+            <div className="bg-[#0d2850] text-white px-5 py-4 border-b-2 border-[#d97706]">
+              <h3 className="font-bold text-base">แจ้งเตือนความปลอดภัยเซสชัน (Idle Timeout)</h3>
+            </div>
+            <div className="p-5 space-y-3 text-xs sm:text-sm text-slate-700">
+              <p>
+                ไม่มีการใช้งานระบบใกล้ครบ 30 นาที เพื่อความปลอดภัยตามมาตรฐาน PDPA ระบบจะออกจากระบบอัตโนมัติใน{' '}
+                <strong className="text-rose-700 font-mono text-base">{idleCountdownSeconds}</strong> วินาที
+              </p>
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs cursor-pointer"
+                >
+                  ออกจากระบบทันที
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    lastActivityRef.current = Date.now();
+                    setIdleCountdownSeconds(null);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#0d2850] hover:bg-blue-900 text-white font-bold text-xs cursor-pointer"
+                >
+                  ใช้งานต่อ
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <AIAssistantWidget
         projects={projects}
@@ -710,12 +1172,20 @@ export default function App() {
             <p className="text-amber-300 font-semibold text-xs sm:text-sm">
               พัฒนาระบบโดย งานเทคโนโลยีสารสนเทศ กลุ่มงานแผนงานและงบประมาณ วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง
             </p>
-            <div className="flex items-center justify-center md:justify-end gap-2 text-[11px] text-slate-300 font-mono mt-1">
+            <div className="flex flex-wrap items-center justify-center md:justify-end gap-2 text-[11px] text-slate-300 font-mono mt-1">
               <span>
                 ผู้ใช้งาน: {currentUser.fullName} ({currentUser.username})
               </span>
               <span>•</span>
               <span className="text-amber-200">{ROLE_META[effectiveRole]?.shortLabel}</span>
+              <span>•</span>
+              <button
+                type="button"
+                onClick={() => handleSelectTab('legalSecurity')}
+                className="text-emerald-300 hover:text-emerald-200 underline cursor-pointer font-['Prompt',sans-serif]"
+              >
+                นโยบาย PDPA &amp; พ.ร.บ. ข้อมูลข่าวสารฯ
+              </button>
             </div>
           </div>
         </div>

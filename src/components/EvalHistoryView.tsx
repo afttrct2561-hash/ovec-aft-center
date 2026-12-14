@@ -16,6 +16,37 @@ import { HistoricalEvaluation } from '../types';
 
 export const EvalHistoryView: React.FC = () => {
   const [selectedEval, setSelectedEval] = useState<HistoricalEvaluation>(HISTORICAL_EVALUATIONS[0]);
+  const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
+
+  const handleDownloadEvalSummary = () => {
+    const content = [
+      `รายงานสรุปผลการประเมินองค์การมาตรฐาน อวท. ประจำปีการศึกษา ${selectedEval.year}`,
+      `สถานศึกษา: วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง`,
+      `ระดับ: ${selectedEval.level}`,
+      `ผลรางวัล: ${selectedEval.award} (${selectedEval.score}/${selectedEval.maxScore} คะแนน)`,
+      `วันที่ประเมิน: ${selectedEval.evalDate}`,
+      `ผู้ตรวจประเมิน: ${selectedEval.headEvaluator}`,
+      '',
+      'จุดเด่น (Strengths):',
+      ...selectedEval.strengths.map((s, i) => `${i + 1}. ${s}`),
+      '',
+      'ข้อเสนอแนะเพื่อการพัฒนา (Recommendations):',
+      ...selectedEval.recommendations.map((r, i) => `${i + 1}. ${r}`),
+    ].join('\n');
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `OVEC_AFT_Eval_Report_${selectedEval.year}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+
+    setDownloadNotice(`ส่งออกรายงานสรุปผลการประเมินปีการศึกษา ${selectedEval.year} เรียบร้อยแล้ว`);
+    setTimeout(() => setDownloadNotice(null), 4000);
+  };
 
   return (
     <div className="space-y-6">
@@ -113,13 +144,21 @@ export const EvalHistoryView: React.FC = () => {
           </div>
 
           <button
-            onClick={() => alert(`กำลังสร้างเอกสารรายงานสรุปผลการประเมินปีการศึกษา ${selectedEval.year} (PDF)`)}
+            type="button"
+            onClick={handleDownloadEvalSummary}
             className="inline-flex items-center gap-2 px-4 py-2 bg-[#0d2850] hover:bg-blue-900 text-white rounded-lg text-xs font-semibold transition cursor-pointer self-start sm:self-auto shadow-xs"
           >
             <Download className="w-4 h-4 text-amber-400" />
-            <span>ดาวน์โหลดรายงานผล (PDF)</span>
+            <span>ดาวน์โหลดรายงานผล</span>
           </button>
         </div>
+
+        {downloadNotice && (
+          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{downloadNotice}</span>
+          </div>
+        )}
 
         {/* Certificate Simulation Card */}
         <div className="bg-gradient-to-b from-amber-50/50 via-white to-amber-50/30 border-2 border-amber-300 rounded-xl p-8 text-center relative overflow-hidden shadow-inner max-w-3xl mx-auto">

@@ -345,6 +345,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           )}
 
+          {canAccessTab(effectiveRole, 'legalSecurity') && (
+            <button
+              onClick={() => handleNav('legalSecurity')}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-md font-medium transition cursor-pointer ${
+                currentTab === 'legalSecurity'
+                  ? 'bg-emerald-50 text-emerald-900 font-bold border-l-4 border-emerald-600'
+                  : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span className="truncate">PDPA &amp; ความปลอดภัย</span>
+              </div>
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 font-bold shrink-0">
+                พ.ร.บ.
+              </span>
+            </button>
+          )}
+
           {canAccessTab(effectiveRole, 'membersClubs') && (
             <div>
               <button
