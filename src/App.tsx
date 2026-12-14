@@ -22,6 +22,7 @@ import { LoginView } from './components/LoginView';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { PDPAConsentModal } from './components/PDPAConsentModal';
 import { LegalComplianceView } from './components/LegalComplianceView';
+import { GeneralInfoView } from './components/GeneralInfoView';
 import {
   DEFAULT_OFFICIAL_FORMS_STATE,
   OfficialFormId,
@@ -46,6 +47,7 @@ import {
   OIAInfoRequest,
   SecurityAuditLog,
   SecuritySeverity,
+  GeneralSectionId,
 } from './types';
 
 import {
@@ -55,6 +57,7 @@ import {
   SAMPLE_OUTSTANDING_MEMBERS,
   INITIAL_EVAL_REQUESTS,
   DEFAULT_STANDARD_CRITERIA,
+  GENERAL_SUBMENUS,
 } from './data/mockData';
 import { INITIAL_SYSTEM_ACCOUNTS } from './data/mockAccounts';
 import { canAccessTab, getRolePermissions, ROLE_META } from './utils/rbac';
@@ -122,6 +125,13 @@ export default function App() {
   const [isGASConfigOpen, setIsGASConfigOpen] = useState<boolean>(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(false);
   const [selectedFormId, setSelectedFormId] = useState<OfficialFormId>('memo-plan');
+  const [generalSection, setGeneralSection] = useState<GeneralSectionId>('org-status');
+  const [archivePlanTrigger, setArchivePlanTrigger] = useState<{ subId: string; seq: number } | null>(null);
+  const [usersSubTabTrigger, setUsersSubTabTrigger] = useState<{
+    tab: 'club-users' | 'outstanding-members';
+    seq: number;
+  } | null>(null);
+  const [qualityFocus, setQualityFocus] = useState<{ id: string; title: string; seq: number } | null>(null);
   const [idleCountdownSeconds, setIdleCountdownSeconds] = useState<number | null>(null);
   const lastActivityRef = React.useRef<number>(Date.now());
 
@@ -670,6 +680,30 @@ export default function App() {
     setCurrentTab(tab);
   };
 
+  const handleSelectGeneralSection = (section: GeneralSectionId) => {
+    if (!canAccessTab(effectiveRole, 'generalInfo')) return;
+    setGeneralSection(section);
+    setCurrentTab('generalInfo');
+  };
+
+  const handleSelectPlanSubmenu = (subId: string) => {
+    if (!canAccessTab(effectiveRole, 'evidenceArchive')) return;
+    setArchivePlanTrigger({ subId, seq: Date.now() });
+    setCurrentTab('evidenceArchive');
+  };
+
+  const handleSelectQualitySection = (id: string, title: string) => {
+    if (!canAccessTab(effectiveRole, 'evalHistory')) return;
+    setQualityFocus({ id, title, seq: Date.now() });
+    setCurrentTab('evalHistory');
+  };
+
+  const handleSelectUsersSubTab = (tab: 'club-users' | 'outstanding-members') => {
+    if (!canAccessTab(effectiveRole, 'membersClubs')) return;
+    setUsersSubTabTrigger({ tab, seq: Date.now() });
+    setCurrentTab('membersClubs');
+  };
+
   // Project handlers
   const handleUpdateProject = (updated: ProjectItem) => {
     setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
@@ -915,6 +949,11 @@ export default function App() {
         <Sidebar
           currentTab={currentTab}
           onSelectTab={handleSelectTab}
+          activeGeneralSection={generalSection}
+          onSelectGeneralSection={handleSelectGeneralSection}
+          onSelectPlanSubmenu={handleSelectPlanSubmenu}
+          onSelectQualitySection={handleSelectQualitySection}
+          onSelectUsersSubTab={handleSelectUsersSubTab}
           isOpenMobile={isSidebarOpenMobile}
           onCloseMobile={() => setIsSidebarOpenMobile(false)}
           currentUser={currentUser}
@@ -954,6 +993,10 @@ export default function App() {
                 <>
                   <span className="text-slate-400">&gt;</span>
                   <span className="text-[#e11d48] font-bold">
+                    {currentTab === 'generalInfo' &&
+                      `สภาพทั่วไป อวท. — ${
+                        GENERAL_SUBMENUS.find((g) => g.id === generalSection)?.code || 'ข้อมูลทั่วไป'
+                      }`}
                     {currentTab === 'studentCount' && 'ตั้งค่าจำนวนผู้เรียนประจำปีงบประมาณ'}
                     {currentTab === 'officialForms' && 'แบบฟอร์มเอกสาร อวท. พร้อมพิมพ์ (21 แบบ)'}
                     {currentTab === 'requestEval' && 'ยื่นคำขอรับการประเมิน (requestEval)'}
@@ -982,6 +1025,21 @@ export default function App() {
               onNavigateTab={handleSelectTab}
               currentUser={currentUser}
               effectiveRole={effectiveRole}
+            />
+          )}
+
+          {currentTab === 'generalInfo' && (
+            <GeneralInfoView
+              activeSection={generalSection}
+              onSelectSection={setGeneralSection}
+              projects={projects}
+              canEdit={
+                effectivePermissions.isAdmin ||
+                effectiveRole === 'staff' ||
+                effectiveRole === 'college' ||
+                effectiveRole === 'advisor'
+              }
+              onNavigateTab={handleSelectTab}
             />
           )}
 
@@ -1027,6 +1085,7 @@ export default function App() {
               outstandingMembers={outstandingMembers}
               setOutstandingMembers={setOutstandingMembers}
               canManageUsers={effectivePermissions.canManageAccounts}
+              requestedSubTabTrigger={usersSubTabTrigger}
             />
           )}
 
@@ -1041,13 +1100,19 @@ export default function App() {
               currentUser={currentUser}
               canManageEvidence={effectivePermissions.canManageEvidence}
               canDeleteEvidence={effectivePermissions.canDeleteEvidence}
+              requestedPlanSubTrigger={archivePlanTrigger}
               onSecurityEvent={(action, category, severity, detail) =>
                 recordSecurityEvent(currentUser.username, action, category, severity, detail)
               }
             />
           )}
 
-          {currentTab === 'evalHistory' && <EvalHistoryView />}
+          {currentTab === 'evalHistory' && (
+            <EvalHistoryView
+              qualityFocus={qualityFocus}
+              onClearQualityFocus={() => setQualityFocus(null)}
+            />
+          )}
 
           {currentTab === 'accounts' && effectivePermissions.canManageAccounts && (
             <SystemAccountsView

@@ -15,7 +15,7 @@ import {
   LogOut,
   Scale,
 } from 'lucide-react';
-import { NavTab, SystemAccountRecord, UserRole } from '../types';
+import { GeneralSectionId, NavTab, SystemAccountRecord, UserRole } from '../types';
 import {
   PLAN_SUBMENUS,
   GENERAL_SUBMENUS,
@@ -26,6 +26,11 @@ import { canAccessTab, ROLE_META } from '../utils/rbac';
 interface SidebarProps {
   currentTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
+  activeGeneralSection: GeneralSectionId;
+  onSelectGeneralSection: (section: GeneralSectionId) => void;
+  onSelectPlanSubmenu: (subId: string) => void;
+  onSelectQualitySection: (id: string, title: string) => void;
+  onSelectUsersSubTab: (subTab: 'club-users' | 'outstanding-members') => void;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
   currentUser: SystemAccountRecord;
@@ -38,6 +43,11 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   currentTab,
   onSelectTab,
+  activeGeneralSection,
+  onSelectGeneralSection,
+  onSelectPlanSubmenu,
+  onSelectQualitySection,
+  onSelectUsersSubTab,
   isOpenMobile,
   onCloseMobile,
   currentUser,
@@ -47,17 +57,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onLogout,
 }) => {
   const [openPlan, setOpenPlan] = useState<boolean>(false);
-  const [openGeneral, setOpenGeneral] = useState<boolean>(false);
+  const [openGeneral, setOpenGeneral] = useState<boolean>(true);
   const [openQuality, setOpenQuality] = useState<boolean>(false);
   const [openUsers, setOpenUsers] = useState<boolean>(false);
 
   const roleMeta = ROLE_META[effectiveRole];
 
-  const handleNav = (tab: NavTab) => {
-    onSelectTab(tab);
+  const closeMobileIfNeeded = () => {
     if (window.innerWidth < 1024) {
       onCloseMobile();
     }
+  };
+
+  const handleNav = (tab: NavTab) => {
+    onSelectTab(tab);
+    closeMobileIfNeeded();
   };
 
   return (
@@ -198,7 +212,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {openPlan && (
                   <div className="ml-5 pl-2.5 border-l border-slate-200 space-y-0.5 py-1 text-xs">
                     <button
-                      onClick={() => handleNav('evidenceArchive')}
+                      onClick={() => {
+                        onSelectPlanSubmenu('all');
+                        closeMobileIfNeeded();
+                      }}
                       className="w-full text-left px-2 py-1.5 rounded text-blue-700 font-semibold hover:bg-blue-50 block truncate cursor-pointer"
                     >
                       ผป.1-1 ถึง ผป.9 ทั้งหมด
@@ -206,7 +223,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     {PLAN_SUBMENUS.slice(0, 5).map((p) => (
                       <button
                         key={p.id}
-                        onClick={() => handleNav('evidenceArchive')}
+                        onClick={() => {
+                          onSelectPlanSubmenu(p.id);
+                          closeMobileIfNeeded();
+                        }}
                         className="w-full text-left px-2 py-1 rounded text-slate-600 hover:bg-slate-100 block truncate cursor-pointer"
                       >
                         {p.code}
@@ -217,7 +237,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
 
               <button
-                onClick={() => handleNav('evidenceArchive')}
+                onClick={() => {
+                  onSelectPlanSubmenu('projectReports');
+                  closeMobileIfNeeded();
+                }}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-md font-medium transition cursor-pointer ${
                   currentTab === 'evidenceArchive'
                     ? 'bg-slate-100 text-[#0d2850] font-bold'
@@ -235,36 +258,57 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </>
           )}
 
-          <div>
-            <button
-              onClick={() => setOpenGeneral(!openGeneral)}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-md font-medium text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-            >
-              <div className="flex items-center gap-2.5">
-                <Briefcase className="w-4 h-4 text-slate-500" />
-                <span>สภาพทั่วไป</span>
-              </div>
-              {openGeneral ? (
-                <ChevronDown className="w-4 h-4 text-slate-400" />
-              ) : (
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              )}
-            </button>
+          {canAccessTab(effectiveRole, 'generalInfo') && (
+            <div>
+              <button
+                onClick={() => setOpenGeneral(!openGeneral)}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-md font-medium transition cursor-pointer ${
+                  currentTab === 'generalInfo'
+                    ? 'bg-slate-100 text-[#0d2850] font-bold'
+                    : 'text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Briefcase
+                    className={`w-4 h-4 ${
+                      currentTab === 'generalInfo' ? 'text-[#0d2850]' : 'text-slate-500'
+                    }`}
+                  />
+                  <span>สภาพทั่วไป</span>
+                </div>
+                {openGeneral ? (
+                  <ChevronDown className="w-4 h-4 text-slate-400" />
+                ) : (
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                )}
+              </button>
 
-            {openGeneral && (
-              <div className="ml-5 pl-2.5 border-l border-slate-200 space-y-0.5 py-1 text-xs">
-                {GENERAL_SUBMENUS.map((g) => (
-                  <button
-                    key={g.id}
-                    onClick={() => handleNav('home')}
-                    className="w-full text-left px-2 py-1 rounded text-slate-600 hover:bg-slate-100 block truncate cursor-pointer"
-                  >
-                    {g.code}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+              {openGeneral && (
+                <div className="ml-5 pl-2.5 border-l border-slate-200 space-y-0.5 py-1 text-xs">
+                  {GENERAL_SUBMENUS.map((g) => {
+                    const isSubActive =
+                      currentTab === 'generalInfo' && activeGeneralSection === g.id;
+                    return (
+                      <button
+                        key={g.id}
+                        onClick={() => {
+                          onSelectGeneralSection(g.id as GeneralSectionId);
+                          closeMobileIfNeeded();
+                        }}
+                        className={`w-full text-left px-2 py-1.5 rounded block truncate transition cursor-pointer ${
+                          isSubActive
+                            ? 'bg-[#0d2850] text-white font-semibold'
+                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        }`}
+                      >
+                        {g.code}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {canAccessTab(effectiveRole, 'evalHistory') && (
             <div>
@@ -288,7 +332,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {QUALITY_SUBMENUS.map((q) => (
                     <button
                       key={q.id}
-                      onClick={() => handleNav('evalHistory')}
+                      onClick={() => {
+                        onSelectQualitySection(q.id, q.title);
+                        closeMobileIfNeeded();
+                      }}
                       className="w-full text-left px-2 py-1 rounded text-slate-600 hover:bg-slate-100 block truncate cursor-pointer"
                     >
                       {q.code}
@@ -384,13 +431,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {openUsers && (
                 <div className="ml-5 pl-2.5 border-l border-slate-200 space-y-0.5 py-1 text-xs">
                   <button
-                    onClick={() => handleNav('membersClubs')}
+                    onClick={() => {
+                      onSelectUsersSubTab('club-users');
+                      closeMobileIfNeeded();
+                    }}
                     className="w-full text-left px-2 py-1 rounded text-slate-600 hover:bg-slate-100 block truncate cursor-pointer"
                   >
                     ผู้ใช้งานชมรม
                   </button>
                   <button
-                    onClick={() => handleNav('membersClubs')}
+                    onClick={() => {
+                      onSelectUsersSubTab('outstanding-members');
+                      closeMobileIfNeeded();
+                    }}
                     className="w-full text-left px-2 py-1 rounded text-slate-600 hover:bg-slate-100 block truncate cursor-pointer"
                   >
                     สมาชิกดีเด่นฯ

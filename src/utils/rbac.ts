@@ -110,6 +110,7 @@ export function getRolePermissions(role: UserRole): RolePermissions {
         canUseSandboxTools: true,
         allowedTabs: [
           'home',
+          'generalInfo',
           'officialForms',
           'studentCount',
           'requestEval',
@@ -137,6 +138,7 @@ export function getRolePermissions(role: UserRole): RolePermissions {
         canUseSandboxTools: true,
         allowedTabs: [
           'home',
+          'generalInfo',
           'officialForms',
           'studentCount',
           'requestEval',
@@ -162,6 +164,7 @@ export function getRolePermissions(role: UserRole): RolePermissions {
         canUseSandboxTools: false,
         allowedTabs: [
           'home',
+          'generalInfo',
           'officialForms',
           'membersClubs',
           'evidenceArchive',
@@ -184,6 +187,7 @@ export function getRolePermissions(role: UserRole): RolePermissions {
         canUseSandboxTools: false,
         allowedTabs: [
           'home',
+          'generalInfo',
           'officialForms',
           'membersClubs',
           'evalHistory',
@@ -205,6 +209,7 @@ export function getRolePermissions(role: UserRole): RolePermissions {
         canUseSandboxTools: false,
         allowedTabs: [
           'home',
+          'generalInfo',
           'evaluatorScoring',
           'evidenceArchive',
           'evalHistory',
@@ -224,7 +229,7 @@ export function getRolePermissions(role: UserRole): RolePermissions {
         canManageEvidence: false,
         canDeleteEvidence: false,
         canUseSandboxTools: false,
-        allowedTabs: ['home', 'officialForms', 'legalSecurity', 'manual'],
+        allowedTabs: ['home', 'generalInfo', 'officialForms', 'legalSecurity', 'manual'],
       };
   }
 }

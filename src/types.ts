@@ -93,8 +93,17 @@ export interface EvaluationHistoryItem {
   evalDate: string;
 }
 
+export type GeneralSectionId =
+  | 'org-status'
+  | 'identity'
+  | 'board-chart'
+  | 'office-setup'
+  | 'committee'
+  | 'action-plan';
+
 export type NavTab = 
   | 'home' 
+  | 'generalInfo'
   | 'studentCount'
   | 'officialForms'
   | 'requestEval' 

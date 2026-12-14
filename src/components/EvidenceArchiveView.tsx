@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Archive, 
   FileText, 
@@ -23,6 +23,7 @@ interface EvidenceArchiveViewProps {
   currentUser: SystemAccountRecord;
   canManageEvidence: boolean;
   canDeleteEvidence: boolean;
+  requestedPlanSubTrigger?: { subId: string; seq: number } | null;
   onSecurityEvent?: (
     action: string,
     category: 'auth' | 'rbac' | 'data' | 'pdpa' | 'oia' | 'defense',
@@ -41,10 +42,25 @@ export const EvidenceArchiveView: React.FC<EvidenceArchiveViewProps> = ({
   currentUser,
   canManageEvidence,
   canDeleteEvidence,
+  requestedPlanSubTrigger,
   onSecurityEvent,
 }) => {
   const [activeTab, setActiveTab] = useState<'planDocs' | 'projectReports'>('planDocs');
   const [selectedPlanSubId, setSelectedPlanSubId] = useState<string>('p1-1');
+
+  useEffect(() => {
+    if (!requestedPlanSubTrigger) return;
+    if (requestedPlanSubTrigger.subId === 'projectReports') {
+      setActiveTab('projectReports');
+      return;
+    }
+    setActiveTab('planDocs');
+    if (requestedPlanSubTrigger.subId === 'all') {
+      setSelectedPlanSubId('p1-1');
+    } else if (PLAN_SUBMENUS.some((s) => s.id === requestedPlanSubTrigger.subId)) {
+      setSelectedPlanSubId(requestedPlanSubTrigger.subId);
+    }
+  }, [requestedPlanSubTrigger]);
 
   const selectedSub = PLAN_SUBMENUS.find((s) => s.id === selectedPlanSubId) || PLAN_SUBMENUS[0];
 

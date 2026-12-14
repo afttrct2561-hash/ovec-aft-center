@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Users, 
   Award, 
@@ -25,6 +25,7 @@ interface UsersViewProps {
   outstandingMembers: OutstandingMemberRecord[];
   setOutstandingMembers: React.Dispatch<React.SetStateAction<OutstandingMemberRecord[]>>;
   canManageUsers?: boolean;
+  requestedSubTabTrigger?: { tab: 'club-users' | 'outstanding-members'; seq: number } | null;
 }
 
 export const UsersView: React.FC<UsersViewProps> = ({
@@ -33,8 +34,15 @@ export const UsersView: React.FC<UsersViewProps> = ({
   outstandingMembers,
   setOutstandingMembers,
   canManageUsers = true,
+  requestedSubTabTrigger,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'club-users' | 'outstanding-members'>('club-users');
+
+  useEffect(() => {
+    if (requestedSubTabTrigger) {
+      setActiveSubTab(requestedSubTabTrigger.tab);
+    }
+  }, [requestedSubTabTrigger]);
 
   // Search input state: "ค้นหา:"
   const [searchQuery, setSearchQuery] = useState<string>('');

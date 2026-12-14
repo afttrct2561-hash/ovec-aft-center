@@ -14,9 +14,49 @@ import {
 import { HISTORICAL_EVALUATIONS } from '../data/mockData';
 import { HistoricalEvaluation } from '../types';
 
-export const EvalHistoryView: React.FC = () => {
+interface EvalHistoryViewProps {
+  qualityFocus?: { id: string; title: string; seq: number } | null;
+  onClearQualityFocus?: () => void;
+}
+
+const QUALITY_DETAILS: Record<string, { badge: string; summary: string; highlights: string[] }> = {
+  'activity-attend': {
+    badge: 'สถิติการเข้าร่วมกิจกรรม อวท.',
+    summary: 'การมีส่วนร่วมของสมาชิกทั้ง 9 ชมรมวิชาชีพ ในโครงการพัฒนาทักษะวิชาชีพ จิตอาสา และกิจกรรมหน้าเสาธง ประจำปีการศึกษา 2568–2569',
+    highlights: [
+      'อัตราการเข้าร่วมกิจกรรมรวมเฉลี่ยร้อยละ 91.4 ของจำนวนผู้เรียนทั้งหมด (418 คน)',
+      'มีบันทึกหลักฐานรายชื่อผู้เข้าร่วม (ผป.8) และภาพกิจกรรมครบทุกโครงการที่จัดดำเนินการ',
+      'บูรณาการกิจกรรมร่วมกับชุมชนและสถานประกอบการในจังหวัดระยองอย่างต่อเนื่อง',
+    ],
+  },
+  awards: {
+    badge: 'รางวัลและผลงานดีเด่น',
+    summary: 'ความสำเร็จขององค์การนักวิชาชีพฯ และสมาชิก อวท. วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง ทั้งระดับจังหวัด ภาค และระดับชาติ',
+    highlights: [
+      'องค์การมาตรฐานดีเด่น ระดับสถานศึกษาขนาดเล็ก (S) ประเภทเหรียญทอง 2 ปีการศึกษาซ้อน (2566–2567)',
+      'สมาชิกดีเด่น อวท. ผ่านเกณฑ์การประเมินระดับจังหวัดและเข้าร่วมการคัดเลือกระดับภาคตะวันออกฯ',
+      'รางวัลสิ่งประดิษฐ์คนรุ่นใหม่และทักษะวิชาชีพด้านยานยนต์ไฟฟ้าและเทคโนโลยีดิจิทัล',
+    ],
+  },
+  'outstanding-club': {
+    badge: 'ชมรมวิชาชีพดีเด่น',
+    summary: 'ผลการคัดเลือกและส่งเสริมชมรมวิชาชีพที่มีผลการดำเนินงานโดดเด่นด้านการบริหารจัดการและกิจกรรมพัฒนาผู้เรียน',
+    highlights: [
+      'ชมรมวิชาชีพช่างยนต์และยานยนต์ไฟฟ้า: โดดเด่นด้านค่ายอาชีวะอาสาและโครงการ Day Camp',
+      'ชมรมวิชาชีพช่างไฟฟ้าฯ: โดดเด่นด้านการอบรมทักษะวิชาชีพเฉพาะทางร่วมกับภาคอุตสาหกรรม',
+      'ชมรมวิชาชีพคอมพิวเตอร์ธุรกิจและเทคโนโลยีสารสนเทศ: สนับสนุนระบบสารสนเทศ อวท. และสื่อประชาสัมพันธ์ดิจิทัล',
+    ],
+  },
+};
+
+export const EvalHistoryView: React.FC<EvalHistoryViewProps> = ({
+  qualityFocus,
+  onClearQualityFocus,
+}) => {
   const [selectedEval, setSelectedEval] = useState<HistoricalEvaluation>(HISTORICAL_EVALUATIONS[0]);
   const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
+
+  const activeQuality = qualityFocus ? QUALITY_DETAILS[qualityFocus.id] : null;
 
   const handleDownloadEvalSummary = () => {
     const content = [
@@ -58,11 +98,11 @@ export const EvalHistoryView: React.FC = () => {
               <Trophy className="w-5 h-5" />
             </span>
             <h2 className="text-xl font-bold text-[#0d2850] font-['Prompt',sans-serif]">
-              ผลการประเมินย้อนหลัง (Historical Evaluation Results)
+              ผลการประเมินย้อนหลังและคุณภาพกิจกรรม
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            ทำเนียบประวัติผลการประเมินองค์การมาตรฐานและสมาชิกดีเด่น อวท. วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง
+            ทำเนียบประวัติผลการประเมินองค์การมาตรฐาน รางวัล ชมรมวิชาชีพดีเด่น และสมาชิกดีเด่น อวท. วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง
           </p>
         </div>
 
@@ -73,6 +113,40 @@ export const EvalHistoryView: React.FC = () => {
           </span>
         </div>
       </div>
+
+      {/* Quality Submenu Focus Card */}
+      {activeQuality && qualityFocus && (
+        <div className="bg-gradient-to-r from-blue-50 via-white to-amber-50/50 rounded-xl border border-blue-200 p-5 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-1 rounded-md bg-[#0d2850] text-amber-300 text-xs font-bold font-['Prompt',sans-serif]">
+                {activeQuality.badge}
+              </span>
+              <h3 className="font-bold text-sm sm:text-base text-[#0d2850] font-['Prompt',sans-serif]">
+                {qualityFocus.title}
+              </h3>
+            </div>
+            {onClearQualityFocus && (
+              <button
+                type="button"
+                onClick={onClearQualityFocus}
+                className="text-xs text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg bg-white border border-slate-200 cursor-pointer"
+              >
+                ซ่อนกรอบสรุปนี้
+              </button>
+            )}
+          </div>
+          <p className="text-xs sm:text-sm text-slate-600">{activeQuality.summary}</p>
+          <ul className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs text-slate-800">
+            {activeQuality.highlights.map((h, i) => (
+              <li key={i} className="p-3 rounded-lg bg-white border border-slate-200 flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <span>{h}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Evaluation Years Selector Tabs */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

@@ -10,6 +10,7 @@ import {
   Printer,
   FileText,
   ShieldCheck,
+  Briefcase,
 } from 'lucide-react';
 import { NavTab, UserRole } from '../types';
 import { canAccessTab } from '../utils/rbac';
@@ -36,6 +37,13 @@ export const Navbar: React.FC<NavbarProps> = ({
       label: 'หน้าแรก',
       icon: Home,
       badge: null,
+    },
+    {
+      id: 'generalInfo' as NavTab,
+      label: 'สภาพทั่วไป',
+      icon: Briefcase,
+      badge: '6 หมวด',
+      badgeColor: 'bg-blue-50 text-blue-800 border-blue-200',
     },
     {
       id: 'officialForms' as NavTab,
