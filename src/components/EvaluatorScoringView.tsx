@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   FolderOpen
 } from 'lucide-react';
-import { StandardCriteriaItem, EvaluationItemStatus, EvaluationRequest } from '../types';
+import { StandardCriteriaItem, EvaluationItemStatus, EvaluationRequest, SystemAccountRecord } from '../types';
 import { EvaluatorScoringModal } from './EvaluatorScoringModal';
 
 interface EvaluatorScoringViewProps {
@@ -29,6 +29,7 @@ interface EvaluatorScoringViewProps {
   ) => void;
   evaluationRequest?: EvaluationRequest;
   onOpenPrintSAR: () => void;
+  currentUser: SystemAccountRecord;
 }
 
 export const EvaluatorScoringView: React.FC<EvaluatorScoringViewProps> = ({
@@ -36,6 +37,7 @@ export const EvaluatorScoringView: React.FC<EvaluatorScoringViewProps> = ({
   onUpdateCriterion,
   evaluationRequest,
   onOpenPrintSAR,
+  currentUser,
 }) => {
   const [activeCriterionForModal, setActiveCriterionForModal] = useState<StandardCriteriaItem | null>(null);
   const [saveSuccessNotice, setSaveSuccessNotice] = useState<string | null>(null);
@@ -81,7 +83,7 @@ export const EvaluatorScoringView: React.FC<EvaluatorScoringViewProps> = ({
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            คณะกรรมการประเมินองค์การมาตรฐานและสมาชิกดีเด่น อวท. • สำนักงานคณะกรรมการการอาชีวศึกษา
+            ผู้ตรวจประเมินปัจจุบัน: <span className="font-semibold text-slate-700">{currentUser.fullName}</span> • สำนักงานคณะกรรมการการอาชีวศึกษา
           </p>
         </div>
 
@@ -130,7 +132,9 @@ export const EvaluatorScoringView: React.FC<EvaluatorScoringViewProps> = ({
             </div>
             <div>
               <span className="text-slate-400 block text-xs">ผู้ยื่นคำขอรับการประเมิน:</span>
-              <span className="text-slate-700">นางสาวปิยมาศ ธรรมหลวง (aft@C53948062)</span>
+              <span className="text-slate-700">
+                {evaluationRequest?.submittedBy || 'ผู้รับผิดชอบหน่วย อวท. วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง'}
+              </span>
             </div>
             <div>
               <span className="text-slate-400 block text-xs">รหัสคำขอติดตาม:</span>

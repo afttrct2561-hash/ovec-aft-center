@@ -11,7 +11,7 @@ import {
 import { FileUploadView } from './FileUploadView';
 import { ProjectReportView } from './ProjectReportView';
 import { PLAN_SUBMENUS } from '../data/mockData';
-import { ProjectItem, UploadedFileRecord } from '../types';
+import { ProjectItem, SystemAccountRecord, UploadedFileRecord } from '../types';
 
 interface EvidenceArchiveViewProps {
   projects: ProjectItem[];
@@ -20,6 +20,9 @@ interface EvidenceArchiveViewProps {
   onAddProject: (newProj: ProjectItem) => void;
   onUploadFile: (newFile: UploadedFileRecord) => void;
   onDeleteFile: (fileId: string) => void;
+  currentUser: SystemAccountRecord;
+  canManageEvidence: boolean;
+  canDeleteEvidence: boolean;
 }
 
 export const EvidenceArchiveView: React.FC<EvidenceArchiveViewProps> = ({
@@ -29,6 +32,9 @@ export const EvidenceArchiveView: React.FC<EvidenceArchiveViewProps> = ({
   onAddProject,
   onUploadFile,
   onDeleteFile,
+  currentUser,
+  canManageEvidence,
+  canDeleteEvidence,
 }) => {
   const [activeTab, setActiveTab] = useState<'planDocs' | 'projectReports'>('planDocs');
   const [selectedPlanSubId, setSelectedPlanSubId] = useState<string>('p1-1');
@@ -126,6 +132,9 @@ export const EvidenceArchiveView: React.FC<EvidenceArchiveViewProps> = ({
               uploadedFiles={uploadedFiles}
               onUploadFile={onUploadFile}
               onDeleteFile={onDeleteFile}
+              currentUser={currentUser}
+              canManageEvidence={canManageEvidence}
+              canDeleteEvidence={canDeleteEvidence}
             />
           </div>
         </div>

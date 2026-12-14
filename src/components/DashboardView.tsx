@@ -19,22 +19,28 @@ import {
   Scale,
   FileSpreadsheet
 } from 'lucide-react';
-import { ProjectItem, NavTab } from '../types';
+import { ProjectItem, NavTab, SystemAccountRecord, UserRole } from '../types';
+import { getRolePermissions, ROLE_META } from '../utils/rbac';
 
 interface DashboardViewProps {
   projects: ProjectItem[];
   uploadedDocsCount: number;
   onNavigateTab: (tab: NavTab) => void;
+  currentUser: SystemAccountRecord;
+  effectiveRole: UserRole;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   projects,
   uploadedDocsCount,
   onNavigateTab,
+  currentUser,
+  effectiveRole,
 }) => {
   const totalBudget = projects.reduce((sum, p) => sum + p.budget, 0);
   const pendingReportProjects = projects.filter((p) => p.status === 'รอการรายงานผล');
-  const completedProjects = projects.filter((p) => p.status === 'รายงานผลแล้ว');
+  const permissions = getRolePermissions(effectiveRole);
+  const roleMeta = ROLE_META[effectiveRole];
 
   return (
     <div className="space-y-6">
@@ -52,16 +58,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
 
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white font-['Prompt',sans-serif] mb-2">
-                ยินดีต้อนรับ วทอ.ตากสินระยอง (aft@C53948062)
+                ยินดีต้อนรับ {currentUser.fullName}
               </h2>
               
               <p className="text-[#e0e7ff] text-sm sm:text-base leading-relaxed mb-3">
-                ผู้ดูแลระบบ: <span className="font-semibold text-amber-300">นางสาวปิยมาศ ธรรมหลวง</span>
-                {' '}| วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง
+                บทบาทปัจจุบัน: <span className="font-semibold text-amber-300">{roleMeta?.label || currentUser.roleLabel}</span>
+                {' '}| <span className="font-mono text-xs text-blue-200">{currentUser.username}</span>
               </p>
 
               <p className="text-slate-300 text-xs sm:text-sm max-w-2xl leading-relaxed">
-                พัฒนาระบบโดย งานเทคโนโลยีสารสนเทศ กลุ่มงานแผนงานและงบประมาณ วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง • พร้อมระบบตรวจเอกสารและคำนวณขนาดสถานศึกษา
+                สังกัด: {currentUser.departmentOrClub} • วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง
               </p>
             </div>
 
@@ -84,29 +90,53 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Quick Action Navigation Buttons */}
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <button
-              onClick={() => onNavigateTab('requestEval')}
+              onClick={() => onNavigateTab('officialForms')}
               className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#d97706] hover:bg-amber-600 text-white font-bold font-['Prompt',sans-serif] text-xs sm:text-sm rounded-lg transition shadow-md cursor-pointer"
             >
-              <FileCheck2 className="w-4 h-4" />
-              <span>ยื่นคำขอรับการประเมิน (requestEval)</span>
+              <FileText className="w-4 h-4" />
+              <span>กรอกแบบฟอร์มเอกสาร (21 แบบ)</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
 
-            <button
-              onClick={() => onNavigateTab('evidenceArchive')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-semibold text-xs sm:text-sm rounded-lg backdrop-blur-sm transition border border-white/20 cursor-pointer"
-            >
-              <Upload className="w-4 h-4 text-emerald-300" />
-              <span>คลังเอกสารหลักฐาน (ผป. & รายงานผล)</span>
-            </button>
+            {permissions.canSubmitEvaluation && (
+              <button
+                onClick={() => onNavigateTab('requestEval')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-semibold text-xs sm:text-sm rounded-lg backdrop-blur-sm transition border border-white/20 cursor-pointer"
+              >
+                <FileCheck2 className="w-4 h-4 text-amber-300" />
+                <span>ยื่นคำขอรับการประเมิน</span>
+              </button>
+            )}
 
-            <button
-              onClick={() => onNavigateTab('evalHistory')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-semibold text-xs sm:text-sm rounded-lg backdrop-blur-sm transition border border-white/20 cursor-pointer"
-            >
-              <Award className="w-4 h-4 text-amber-300" />
-              <span>ผลประเมินย้อนหลัง (เหรียญทอง)</span>
-            </button>
+            {permissions.canScoreEvaluation && (
+              <button
+                onClick={() => onNavigateTab('evaluatorScoring')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-semibold text-xs sm:text-sm rounded-lg backdrop-blur-sm transition border border-white/20 cursor-pointer"
+              >
+                <Scale className="w-4 h-4 text-amber-300" />
+                <span>ระบบตรวจประเมิน (กรรมการ)</span>
+              </button>
+            )}
+
+            {permissions.allowedTabs.includes('evidenceArchive') && (
+              <button
+                onClick={() => onNavigateTab('evidenceArchive')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-semibold text-xs sm:text-sm rounded-lg backdrop-blur-sm transition border border-white/20 cursor-pointer"
+              >
+                <Upload className="w-4 h-4 text-emerald-300" />
+                <span>คลังเอกสารหลักฐาน (ผป. & รายงานผล)</span>
+              </button>
+            )}
+
+            {permissions.canManageAccounts && (
+              <button
+                onClick={() => onNavigateTab('accounts')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-semibold text-xs sm:text-sm rounded-lg backdrop-blur-sm transition border border-white/20 cursor-pointer"
+              >
+                <Users className="w-4 h-4 text-blue-300" />
+                <span>จัดการบัญชีผู้ใช้ (Admin)</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

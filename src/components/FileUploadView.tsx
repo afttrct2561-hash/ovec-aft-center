@@ -14,8 +14,9 @@ import {
   Loader2,
   ExternalLink
 } from 'lucide-react';
-import { UploadedFileRecord } from '../types';
+import { SystemAccountRecord, UploadedFileRecord } from '../types';
 import { uploadPDFToGAS } from '../services/gasService';
+import { ROLE_META } from '../utils/rbac';
 
 interface FileUploadViewProps {
   subId: string;
@@ -23,6 +24,9 @@ interface FileUploadViewProps {
   uploadedFiles: UploadedFileRecord[];
   onUploadFile: (newFile: UploadedFileRecord) => void;
   onDeleteFile: (fileId: string) => void;
+  currentUser: SystemAccountRecord;
+  canManageEvidence: boolean;
+  canDeleteEvidence: boolean;
 }
 
 export const FileUploadView: React.FC<FileUploadViewProps> = ({
@@ -31,6 +35,9 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
   uploadedFiles,
   onUploadFile,
   onDeleteFile,
+  currentUser,
+  canManageEvidence,
+  canDeleteEvidence,
 }) => {
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -38,6 +45,7 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
   const [uploadSuccess, setUploadSuccess] = useState<boolean>(false);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [previewModalFile, setPreviewModalFile] = useState<UploadedFileRecord | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -101,7 +109,8 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
       return;
     }
 
-    const uploaderName = 'นางสาวปิยมาศ ธรรมหลวง (ผู้บริหาร / เจ้าหน้าที่)';
+    const roleShort = ROLE_META[currentUser.role]?.shortLabel || currentUser.roleLabel;
+    const uploaderName = `${currentUser.fullName} (${roleShort})`;
     setUploadError(null);
     setUploadSuccess(false);
     setIsUploading(true);
@@ -171,7 +180,8 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
         </div>
       </div>
 
-      {/* 1. Drag and Drop File Upload Area (Step 3 Requirement) */}
+      {/* 1. Drag and Drop File Upload Area (Only for users with upload permission) */}
+      {canManageEvidence && (
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -310,6 +320,7 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* 2. Table of Uploaded Files (Step 3 Requirement) */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
@@ -411,17 +422,38 @@ export const FileUploadView: React.FC<FileUploadViewProps> = ({
                             <Download className="w-4 h-4" />
                           </span>
                         )}
-                        <button
-                          onClick={() => {
-                            if (confirm(`ต้องการลบไฟล์ "${file.fileName}" ใช่หรือไม่?`)) {
-                              onDeleteFile(file.id);
-                            }
-                          }}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition cursor-pointer"
-                          title="ลบไฟล์"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {canDeleteEvidence && (
+                          confirmDeleteId === file.id ? (
+                            <div className="inline-flex items-center gap-1 ml-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onDeleteFile(file.id);
+                                  setConfirmDeleteId(null);
+                                }}
+                                className="px-2 py-0.5 text-[11px] font-bold bg-rose-600 text-white rounded hover:bg-rose-700 cursor-pointer"
+                              >
+                                ยืนยันลบ
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-1.5 py-0.5 text-[11px] font-medium bg-slate-100 text-slate-600 rounded hover:bg-slate-200 cursor-pointer"
+                              >
+                                ยกเลิก
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(file.id)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition cursor-pointer"
+                              title="ลบไฟล์"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )
+                        )}
                       </div>
                     </td>
                   </tr>

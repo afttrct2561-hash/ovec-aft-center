@@ -1,17 +1,18 @@
 import React from 'react';
-import { 
-  Home, 
-  FileCheck2, 
-  Users, 
-  Archive, 
-  Award, 
-  BookOpen, 
-  Sparkles, 
-  Scale, 
+import {
+  Home,
+  FileCheck2,
+  Users,
+  Archive,
+  Award,
+  BookOpen,
+  Scale,
   Printer,
-  FileText
+  FileText,
+  ShieldCheck,
 } from 'lucide-react';
 import { NavTab, UserRole } from '../types';
+import { canAccessTab } from '../utils/rbac';
 
 interface NavbarProps {
   currentTab: NavTab;
@@ -25,12 +26,11 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   currentTab,
   onSelectTab,
-  pendingReportsCount,
   uploadedDocsCount,
   currentRole,
   onOpenPrintSAR,
 }) => {
-  const navItems = [
+  const allNavItems = [
     {
       id: 'home' as NavTab,
       label: 'หน้าแรก',
@@ -66,7 +66,10 @@ export const Navbar: React.FC<NavbarProps> = ({
       sublabel: '(Evaluator)',
       icon: Scale,
       badge: currentRole === 'evaluator' ? 'สิทธิ์กรรมการ' : '5 ตัวชี้วัด',
-      badgeColor: currentRole === 'evaluator' ? 'bg-amber-100 text-amber-900 border-amber-400 font-bold' : 'bg-blue-100 text-blue-800 border-blue-200',
+      badgeColor:
+        currentRole === 'evaluator'
+          ? 'bg-amber-100 text-amber-900 border-amber-400 font-bold'
+          : 'bg-blue-100 text-blue-800 border-blue-200',
       highlight: currentRole === 'evaluator',
     },
     {
@@ -93,9 +96,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     {
       id: 'accounts' as NavTab,
       label: 'จัดการสิทธิ์ & บัญชีผู้ใช้',
-      sublabel: '(RBAC)',
-      icon: Users,
-      badge: 'แอดมิน/จนท.',
+      sublabel: '(Admin)',
+      icon: ShieldCheck,
+      badge: 'สิทธิ์แอดมิน',
       badgeColor: 'bg-indigo-100 text-indigo-900 border-indigo-300 font-bold',
     },
     {
@@ -106,12 +109,16 @@ export const Navbar: React.FC<NavbarProps> = ({
     },
   ];
 
+  const visibleNavItems = allNavItems.filter((item) =>
+    canAccessTab(currentRole, item.id)
+  );
+
   return (
     <nav className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs no-print">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between overflow-x-auto scrollbar-none py-1.5 gap-1 sm:gap-2">
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = currentTab === item.id;
 
@@ -127,16 +134,22 @@ export const Navbar: React.FC<NavbarProps> = ({
                       : 'text-slate-600 hover:text-[#0d2850] hover:bg-[#e0e7ff]/40'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 shrink-0 ${
-                    isActive 
-                      ? 'text-amber-400' 
-                      : item.highlight 
-                      ? 'text-[#d97706]' 
-                      : 'text-slate-500'
-                  }`} />
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      isActive
+                        ? 'text-amber-400'
+                        : item.highlight
+                        ? 'text-[#d97706]'
+                        : 'text-slate-500'
+                    }`}
+                  />
                   <span className="truncate">{item.label}</span>
                   {item.sublabel && (
-                    <span className={`text-[10px] font-mono hidden md:inline ${isActive ? 'text-amber-300' : 'text-slate-400'}`}>
+                    <span
+                      className={`text-[10px] font-mono hidden md:inline ${
+                        isActive ? 'text-amber-300' : 'text-slate-400'
+                      }`}
+                    >
                       {item.sublabel}
                     </span>
                   )}
@@ -156,7 +169,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             })}
           </div>
 
-          {/* Quick Print SAR Button on Navbar Right */}
           <button
             onClick={onOpenPrintSAR}
             className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold font-['Prompt',sans-serif] border border-slate-300 transition cursor-pointer shrink-0"

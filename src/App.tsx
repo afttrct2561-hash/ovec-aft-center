@@ -18,44 +18,91 @@ import { SystemAccountsView } from './components/SystemAccountsView';
 import { GASConfigModal } from './components/GASConfigModal';
 import { OfficialFormsView } from './components/OfficialFormsView';
 import { OfficialFormPages } from './components/forms/OfficialFormPages';
+import { LoginView } from './components/LoginView';
+import { ChangePasswordModal } from './components/ChangePasswordModal';
 import {
   DEFAULT_OFFICIAL_FORMS_STATE,
   OfficialFormId,
   OfficialFormsState,
 } from './types/forms';
 
-import { 
-  NavTab, 
+import {
+  NavTab,
   UserRole,
-  ProjectItem, 
-  UploadedFileRecord, 
-  ClubUserRecord, 
-  OutstandingMemberRecord, 
-  EvaluationRequest, 
+  ProjectItem,
+  UploadedFileRecord,
+  ClubUserRecord,
+  OutstandingMemberRecord,
+  EvaluationRequest,
   StandardCriteriaItem,
   EvaluationItemStatus,
   SandboxBackupData,
-  SystemAccountRecord 
+  SystemAccountRecord,
 } from './types';
 
-import { 
-  INITIAL_PROJECTS, 
-  SAMPLE_UPLOADED_FILES, 
-  SAMPLE_CLUB_USERS, 
-  SAMPLE_OUTSTANDING_MEMBERS, 
+import {
+  INITIAL_PROJECTS,
+  SAMPLE_UPLOADED_FILES,
+  SAMPLE_CLUB_USERS,
+  SAMPLE_OUTSTANDING_MEMBERS,
   INITIAL_EVAL_REQUESTS,
-  DEFAULT_STANDARD_CRITERIA 
+  DEFAULT_STANDARD_CRITERIA,
 } from './data/mockData';
 import { INITIAL_SYSTEM_ACCOUNTS } from './data/mockAccounts';
+import { canAccessTab, getRolePermissions, ROLE_META } from './utils/rbac';
+
+const SESSION_STORAGE_KEY = 'aft_center_session_user_id';
+
+function formatNowTimestamp(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${d} ${hh}:${mm}`;
+}
+
+function loadNormalizedAccounts(): SystemAccountRecord[] {
+  const saved = localStorage.getItem('aft_center_accounts');
+  if (!saved) return INITIAL_SYSTEM_ACCOUNTS;
+  try {
+    const parsed = JSON.parse(saved);
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      return INITIAL_SYSTEM_ACCOUNTS;
+    }
+    return parsed.map((acc: SystemAccountRecord) => {
+      if (acc.password) return acc;
+      const seed = INITIAL_SYSTEM_ACCOUNTS.find((s) => s.id === acc.id || s.username === acc.username);
+      return {
+        ...acc,
+        password: seed?.password || '123456',
+      };
+    });
+  } catch {
+    return INITIAL_SYSTEM_ACCOUNTS;
+  }
+}
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<NavTab>('home');
   const [selectedYear, setSelectedYear] = useState<string>('2569');
-  const [currentRole, setCurrentRole] = useState<UserRole>('college');
+  const [previewRole, setPreviewRole] = useState<UserRole | null>(null);
   const [isPrintSAROpen, setIsPrintSAROpen] = useState<boolean>(false);
   const [isSidebarOpenMobile, setIsSidebarOpenMobile] = useState<boolean>(false);
   const [isGASConfigOpen, setIsGASConfigOpen] = useState<boolean>(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(false);
   const [selectedFormId, setSelectedFormId] = useState<OfficialFormId>('memo-plan');
+
+  // Authenticated session user ID (null = show LoginView)
+  const [sessionUserId, setSessionUserId] = useState<string | null>(() => {
+    return (
+      localStorage.getItem(SESSION_STORAGE_KEY) ||
+      sessionStorage.getItem(SESSION_STORAGE_KEY) ||
+      null
+    );
+  });
+
   const [officialFormsData, setOfficialFormsData] = useState<OfficialFormsState>(() => {
     const saved = localStorage.getItem('aft_official_forms_data');
     if (saved) {
@@ -68,7 +115,6 @@ export default function App() {
     return DEFAULT_OFFICIAL_FORMS_STATE;
   });
 
-  // 1. Projects state
   const [projects, setProjects] = useState<ProjectItem[]>(() => {
     const saved = localStorage.getItem('aft_center_projects');
     if (saved) {
@@ -81,7 +127,6 @@ export default function App() {
     return INITIAL_PROJECTS;
   });
 
-  // 2. Uploaded documents state
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFileRecord[]>(() => {
     const saved = localStorage.getItem('aft_center_files');
     if (saved) {
@@ -94,7 +139,6 @@ export default function App() {
     return SAMPLE_UPLOADED_FILES;
   });
 
-  // 3. Club users state
   const [clubUsers, setClubUsers] = useState<ClubUserRecord[]>(() => {
     const saved = localStorage.getItem('aft_center_club_users');
     if (saved) {
@@ -107,7 +151,6 @@ export default function App() {
     return [];
   });
 
-  // 4. Outstanding members state
   const [outstandingMembers, setOutstandingMembers] = useState<OutstandingMemberRecord[]>(() => {
     const saved = localStorage.getItem('aft_center_members');
     if (saved) {
@@ -120,7 +163,6 @@ export default function App() {
     return [];
   });
 
-  // 5. Evaluation requests state
   const [evaluationRequests, setEvaluationRequests] = useState<EvaluationRequest[]>(() => {
     const saved = localStorage.getItem('aft_center_eval_reqs');
     if (saved) {
@@ -133,7 +175,6 @@ export default function App() {
     return INITIAL_EVAL_REQUESTS;
   });
 
-  // 6. Evaluator Standard Criteria list (5 standards)
   const [criteriaList, setCriteriaList] = useState<StandardCriteriaItem[]>(() => {
     const saved = localStorage.getItem('aft_center_criteria');
     if (saved) {
@@ -146,18 +187,22 @@ export default function App() {
     return DEFAULT_STANDARD_CRITERIA;
   });
 
-  // 7. System Accounts state (RBAC Management)
-  const [accounts, setAccounts] = useState<SystemAccountRecord[]>(() => {
-    const saved = localStorage.getItem('aft_center_accounts');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return INITIAL_SYSTEM_ACCOUNTS;
-      }
-    }
-    return INITIAL_SYSTEM_ACCOUNTS;
-  });
+  const [accounts, setAccounts] = useState<SystemAccountRecord[]>(loadNormalizedAccounts);
+
+  // Derive authenticated user from accounts list
+  const currentUser =
+    accounts.find((acc) => acc.id === sessionUserId && acc.status === 'ปกติ') || null;
+
+  const actualPermissions = currentUser
+    ? getRolePermissions(currentUser.role)
+    : null;
+
+  const effectiveRole: UserRole =
+    currentUser && previewRole && actualPermissions?.canSwitchRolePreview
+      ? previewRole
+      : currentUser?.role || 'student';
+
+  const effectivePermissions = getRolePermissions(effectiveRole);
 
   // Persist states to localStorage
   useEffect(() => {
@@ -196,6 +241,60 @@ export default function App() {
     }
   }, [officialFormsData]);
 
+  // Enforce RBAC route guard whenever user or effective role changes
+  useEffect(() => {
+    if (!currentUser) return;
+    if (!canAccessTab(effectiveRole, currentTab)) {
+      setCurrentTab(ROLE_META[effectiveRole]?.defaultTab || 'home');
+    }
+  }, [currentUser, effectiveRole, currentTab]);
+
+  // Auth Handlers
+  const handleLoginSuccess = (account: SystemAccountRecord, rememberSession: boolean) => {
+    const timestamp = formatNowTimestamp();
+    setAccounts((prev) =>
+      prev.map((a) => (a.id === account.id ? { ...a, lastLogin: timestamp } : a))
+    );
+
+    if (rememberSession) {
+      localStorage.setItem(SESSION_STORAGE_KEY, account.id);
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(SESSION_STORAGE_KEY, account.id);
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+    }
+
+    setSessionUserId(account.id);
+    setPreviewRole(null);
+    setCurrentTab(ROLE_META[account.role]?.defaultTab || 'home');
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    setSessionUserId(null);
+    setPreviewRole(null);
+    setIsProfileModalOpen(false);
+    setIsSidebarOpenMobile(false);
+  };
+
+  const handleSwitchAccount = (account: SystemAccountRecord) => {
+    const useLocal = Boolean(localStorage.getItem(SESSION_STORAGE_KEY));
+    handleLoginSuccess(account, useLocal);
+  };
+
+  const handleUpdateUserPassword = (accountId: string, newPassword: string) => {
+    setAccounts((prev) =>
+      prev.map((a) => (a.id === accountId ? { ...a, password: newPassword } : a))
+    );
+  };
+
+  // Safe tab navigation enforcing RBAC
+  const handleSelectTab = (tab: NavTab) => {
+    if (!canAccessTab(effectiveRole, tab)) return;
+    setCurrentTab(tab);
+  };
+
   // Project handlers
   const handleUpdateProject = (updated: ProjectItem) => {
     setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
@@ -226,6 +325,10 @@ export default function App() {
     decision: EvaluationItemStatus,
     feedback: string
   ) => {
+    const evaluatorDisplay = currentUser
+      ? `${currentUser.fullName} (${ROLE_META[currentUser.role]?.shortLabel || currentUser.roleLabel})`
+      : 'คณะกรรมการประเมิน';
+
     setCriteriaList((prev) =>
       prev.map((c) =>
         c.id === criteriaId
@@ -234,6 +337,7 @@ export default function App() {
               evaluatorScore: score,
               status: decision,
               feedback: feedback,
+              evaluatorName: evaluatorDisplay,
               lastEvaluatedAt: new Date().toLocaleDateString('th-TH', {
                 year: 'numeric',
                 month: 'short',
@@ -246,7 +350,6 @@ export default function App() {
       )
     );
 
-    // Sync with evaluation requests
     setEvaluationRequests((prev) =>
       prev.map((req) => {
         const updatedScores = {
@@ -286,26 +389,13 @@ export default function App() {
           status: hasReturn ? 'ตีกลับให้แก้ไข' : 'ผ่านการประเมินมาตรฐาน',
           overallDecision: hasReturn ? 'ตีกลับให้แก้ไข' : 'ผ่านการประเมิน',
           decisionDate: new Date().toISOString().split('T')[0],
-          evaluatorName: 'ดร.สมพร ศรีอาชีวะ (ประธานคณะกรรมการประเมิน)',
+          evaluatorName: evaluatorDisplay,
         };
       })
     );
   };
 
-  // Role switch handler
-  const handleRoleChange = (role: UserRole) => {
-    setCurrentRole(role);
-    if (role === 'evaluator') {
-      setCurrentTab('evaluatorScoring');
-    } else {
-      if (currentTab === 'evaluatorScoring') {
-        setCurrentTab('requestEval');
-      }
-    }
-  };
-
   // Sandbox Tools Handlers:
-  // 1. Load Sample Data
   const handleLoadSampleData = () => {
     setProjects(INITIAL_PROJECTS);
     setUploadedFiles(SAMPLE_UPLOADED_FILES);
@@ -315,15 +405,14 @@ export default function App() {
     setCriteriaList(DEFAULT_STANDARD_CRITERIA);
   };
 
-  // 2. Export JSON
   const handleExportJSON = () => {
     const backup: SandboxBackupData = {
       version: '1.1.0',
       exportedAt: new Date().toISOString(),
       userAccount: {
-        username: currentRole === 'evaluator' ? 'evaluator@ovec.go.th' : 'aft@C53948062',
-        accountName: currentRole === 'evaluator' ? 'ดร.สมพร ศรีอาชีวะ' : 'วทอ.ตากสินระยอง',
-        role: currentRole === 'evaluator' ? 'คณะกรรมการประเมิน อวท. สอศ.' : 'ผู้รับผิดชอบหน่วย อวท. ระดับสถานศึกษา',
+        username: currentUser?.username || 'aft@C53948062',
+        accountName: currentUser?.fullName || 'วทอ.ตากสินระยอง',
+        role: currentUser?.roleLabel || 'ผู้ใช้งานระบบ',
       },
       projects,
       uploadedFiles,
@@ -332,16 +421,19 @@ export default function App() {
       evaluationRequests,
     };
 
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backup, null, 2));
+    const dataStr =
+      'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backup, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute('download', `aft_sandbox_backup_${selectedYear}_${new Date().toISOString().split('T')[0]}.json`);
+    downloadAnchor.setAttribute(
+      'download',
+      `aft_sandbox_backup_${selectedYear}_${new Date().toISOString().split('T')[0]}.json`
+    );
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
   };
 
-  // 3. Import JSON
   const handleImportJSON = (data: SandboxBackupData) => {
     if (Array.isArray(data.projects)) setProjects(data.projects);
     if (Array.isArray(data.uploadedFiles)) setUploadedFiles(data.uploadedFiles);
@@ -350,7 +442,6 @@ export default function App() {
     if (Array.isArray(data.evaluationRequests)) setEvaluationRequests(data.evaluationRequests);
   };
 
-  // 4. Reset Sandbox
   const handleResetSandbox = () => {
     setProjects([]);
     setUploadedFiles([]);
@@ -359,76 +450,111 @@ export default function App() {
     setEvaluationRequests([]);
   };
 
+  // Auth Gate: Show Login screen when not signed in
+  if (!currentUser) {
+    return (
+      <LoginView
+        accounts={accounts}
+        onLoginSuccess={handleLoginSuccess}
+      />
+    );
+  }
+
   const pendingReportsCount = projects.filter((p) => p.status === 'รอการรายงานผล').length;
   const currentEvalRequest = evaluationRequests[0];
 
   return (
     <div className="min-h-screen bg-[#f1f5f9] flex flex-col font-['Sarabun',sans-serif]">
-      {/* 1. Government Security Simulation Bar (https://ovec.go.th) - Hidden when printing */}
       <div className="no-print">
         <SecurityBar />
       </div>
 
-      {/* 2. Official Header (Theme: #0d2850, #e0e7ff, #d97706, account: aft@C53948062 / วทอ.ตากสินระยอง) */}
-      {/* 2. Official Header */}
       <Header
         selectedYear={selectedYear}
         onYearChange={setSelectedYear}
-        currentRole={currentRole}
-        onRoleChange={handleRoleChange}
+        currentUser={currentUser}
+        effectiveRole={effectiveRole}
+        previewRole={previewRole}
+        onPreviewRoleChange={(r) => setPreviewRole(r)}
+        onOpenProfileModal={() => setIsProfileModalOpen(true)}
+        onLogout={handleLogout}
         onOpenPrintSAR={() => setIsPrintSAROpen(true)}
         onToggleSidebarMobile={() => setIsSidebarOpenMobile((prev) => !prev)}
       />
 
-      {/* 3. Top Navbar with the Main Menus */}
       <Navbar
         currentTab={currentTab}
-        onSelectTab={setCurrentTab}
+        onSelectTab={handleSelectTab}
         pendingReportsCount={pendingReportsCount}
         uploadedDocsCount={uploadedFiles.length}
-        currentRole={currentRole}
+        currentRole={effectiveRole}
         onOpenPrintSAR={() => setIsPrintSAROpen(true)}
       />
 
-      {/* 4. Sandbox Tool Bar - Hidden when printing */}
-      <div className="no-print">
-        <SandboxToolBar
-          onLoadSampleData={handleLoadSampleData}
-          onExportJSON={handleExportJSON}
-          onImportJSON={handleImportJSON}
-          onResetSandbox={handleResetSandbox}
-          onOpenGASConfig={() => setIsGASConfigOpen(true)}
-          projectsCount={projects.length}
-          filesCount={uploadedFiles.length}
-          usersCount={clubUsers.length}
-          membersCount={outstandingMembers.length}
-        />
-      </div>
+      {effectivePermissions.canUseSandboxTools && (
+        <div className="no-print">
+          <SandboxToolBar
+            onLoadSampleData={handleLoadSampleData}
+            onExportJSON={handleExportJSON}
+            onImportJSON={handleImportJSON}
+            onResetSandbox={handleResetSandbox}
+            onOpenGASConfig={() => setIsGASConfigOpen(true)}
+            projectsCount={projects.length}
+            filesCount={uploadedFiles.length}
+            usersCount={clubUsers.length}
+            membersCount={outstandingMembers.length}
+          />
+        </div>
+      )}
 
-      {/* GAS Config Modal */}
       <GASConfigModal
         isOpen={isGASConfigOpen}
         onClose={() => setIsGASConfigOpen(false)}
       />
 
-      {/* 5. Main Layout with Sidebar on Left and Content on Right */}
+      <ChangePasswordModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+        currentUser={currentUser}
+        onUpdatePassword={handleUpdateUserPassword}
+        onLogout={handleLogout}
+      />
+
       <div className="flex-1 flex max-w-7xl mx-auto w-full no-print">
-        {/* Left Sidebar (Matching exact original system screenshot) */}
         <Sidebar
           currentTab={currentTab}
-          onSelectTab={setCurrentTab}
+          onSelectTab={handleSelectTab}
           isOpenMobile={isSidebarOpenMobile}
           onCloseMobile={() => setIsSidebarOpenMobile(false)}
+          currentUser={currentUser}
+          effectiveRole={effectiveRole}
+          projectsCount={projects.length}
+          onOpenProfileModal={() => setIsProfileModalOpen(true)}
+          onLogout={handleLogout}
         />
 
-        {/* Right Main Content Container */}
         <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
-          {/* Breadcrumbs matching original system */}
+          {previewRole && (
+            <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex flex-wrap items-center justify-between gap-2 font-['Prompt',sans-serif]">
+              <span>
+                กำลังทดสอบมุมมองสิทธิ์: <strong>{ROLE_META[previewRole].label}</strong> (เข้าสู่ระบบด้วยบัญชีแอดมิน: {currentUser.fullName})
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewRole(null)}
+                className="px-3 py-1 rounded-lg bg-[#0d2850] text-white font-bold hover:bg-blue-900 cursor-pointer"
+              >
+                กลับสู่สิทธิ์แอดมินปกติ
+              </button>
+            </div>
+          )}
+
+          {/* Breadcrumbs */}
           <div className="flex items-center justify-between text-xs text-slate-500 mb-4 pb-2 border-b border-slate-200">
             <div className="flex items-center gap-1.5 font-['Prompt',sans-serif]">
               <button
                 type="button"
-                onClick={() => setCurrentTab('home')}
+                onClick={() => handleSelectTab('home')}
                 className="hover:text-blue-900 font-medium cursor-pointer"
               >
                 หน้าแรก
@@ -451,9 +577,9 @@ export default function App() {
               )}
             </div>
             <div className="hidden sm:flex items-center gap-2 text-[11px] text-slate-400 font-mono">
-              <span>วทอ.ตากสินระยอง</span>
+              <span>{currentUser.fullName}</span>
               <span>•</span>
-              <span>รหัสหน่วย: C53948062</span>
+              <span>{ROLE_META[effectiveRole]?.shortLabel}</span>
             </div>
           </div>
 
@@ -461,12 +587,14 @@ export default function App() {
             <DashboardView
               projects={projects}
               uploadedDocsCount={uploadedFiles.length}
-              onNavigateTab={setCurrentTab}
+              onNavigateTab={handleSelectTab}
+              currentUser={currentUser}
+              effectiveRole={effectiveRole}
             />
           )}
 
           {currentTab === 'studentCount' && (
-            <StudentCountView onGoHome={() => setCurrentTab('home')} />
+            <StudentCountView onGoHome={() => handleSelectTab('home')} />
           )}
 
           {currentTab === 'officialForms' && (
@@ -485,7 +613,8 @@ export default function App() {
               uploadedFilesCount={uploadedFiles.length}
               projectsCount={projects.length}
               onOpenPrintSAR={() => setIsPrintSAROpen(true)}
-              onNavigateEvaluator={() => setCurrentTab('evaluatorScoring')}
+              onNavigateEvaluator={() => handleSelectTab('evaluatorScoring')}
+              currentUser={currentUser}
             />
           )}
 
@@ -495,6 +624,7 @@ export default function App() {
               onUpdateCriterion={handleUpdateCriterion}
               evaluationRequest={currentEvalRequest}
               onOpenPrintSAR={() => setIsPrintSAROpen(true)}
+              currentUser={currentUser}
             />
           )}
 
@@ -515,36 +645,33 @@ export default function App() {
               onAddProject={handleAddProject}
               onUploadFile={handleUploadFile}
               onDeleteFile={handleDeleteFile}
+              currentUser={currentUser}
+              canManageEvidence={effectivePermissions.canManageEvidence}
+              canDeleteEvidence={effectivePermissions.canDeleteEvidence}
             />
           )}
 
-          {currentTab === 'evalHistory' && (
-            <EvalHistoryView />
-          )}
+          {currentTab === 'evalHistory' && <EvalHistoryView />}
 
-          {currentTab === 'accounts' && (
+          {currentTab === 'accounts' && effectivePermissions.canManageAccounts && (
             <SystemAccountsView
               accounts={accounts}
               setAccounts={setAccounts}
-              currentRole={currentRole}
-              onSwitchRole={setCurrentRole}
+              currentUser={currentUser}
+              onSwitchAccount={handleSwitchAccount}
             />
           )}
 
-          {currentTab === 'manual' && (
-            <ManualView />
-          )}
+          {currentTab === 'manual' && <ManualView />}
         </main>
       </div>
 
-      {/* 6. AI Assistant Widget - Fixed Strictly at Bottom-Left Corner ("มุมล่างซ้าย") */}
       <AIAssistantWidget
         projects={projects}
         uploadedFiles={uploadedFiles}
-        onNavigateTab={setCurrentTab}
+        onNavigateTab={handleSelectTab}
       />
 
-      {/* 7. Print SAR Report View (Modal on screen, Full Document when window.print() is called) */}
       {isPrintSAROpen && (
         <PrintSARReportView
           isOpen={isPrintSAROpen}
@@ -555,14 +682,12 @@ export default function App() {
         />
       )}
 
-      {/* 7.5 Print-only Official A4 Forms Root (Rendered outside .no-print when printing forms) */}
       {currentTab === 'officialForms' && !isPrintSAROpen && (
         <div className="print-only gov-a4-print-root">
           <OfficialFormPages formId={selectedFormId} data={officialFormsData} />
         </div>
       )}
 
-      {/* 8. Official Government Footer - Matching Exact Required Attribution */}
       <footer className="bg-[#0d2850] text-[#e0e7ff] text-xs py-5 border-t-4 border-[#d97706] mt-auto no-print font-['Prompt',sans-serif]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-3 text-center md:text-left">
           <div className="flex items-center gap-3">
@@ -586,9 +711,11 @@ export default function App() {
               พัฒนาระบบโดย งานเทคโนโลยีสารสนเทศ กลุ่มงานแผนงานและงบประมาณ วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง
             </p>
             <div className="flex items-center justify-center md:justify-end gap-2 text-[11px] text-slate-300 font-mono mt-1">
-              <span>{currentRole === 'evaluator' ? 'สิทธิ์: กรรมการประเมิน (evaluator@ovec.go.th)' : 'หน่วย: วทอ.ตากสินระยอง (aft@C53948062)'}</span>
+              <span>
+                ผู้ใช้งาน: {currentUser.fullName} ({currentUser.username})
+              </span>
               <span>•</span>
-              <span className="text-emerald-400 font-semibold">SSL 256-bit Secure</span>
+              <span className="text-amber-200">{ROLE_META[effectiveRole]?.shortLabel}</span>
             </div>
           </div>
         </div>

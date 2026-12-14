@@ -4,70 +4,81 @@
  */
 
 import React, { useState } from 'react';
-import { 
-  Users, 
-  UserPlus, 
-  Shield, 
-  ShieldAlert, 
-  ShieldCheck, 
-  Search, 
-  Trash2, 
-  Edit3, 
-  CheckCircle2, 
-  X, 
-  Key, 
-  GraduationCap, 
-  Building2, 
-  UserCheck, 
-  Briefcase,
-  User
+import {
+  UserPlus,
+  Shield,
+  ShieldCheck,
+  Search,
+  X,
+  KeyRound,
+  AlertCircle,
+  CheckCircle2,
+  LogIn,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { SystemAccountRecord, UserRole } from '../types';
+import { ROLE_META } from '../utils/rbac';
 
 interface SystemAccountsViewProps {
   accounts: SystemAccountRecord[];
   setAccounts: React.Dispatch<React.SetStateAction<SystemAccountRecord[]>>;
-  currentRole: UserRole;
-  onSwitchRole: (role: UserRole) => void;
+  currentUser: SystemAccountRecord;
+  onSwitchAccount: (account: SystemAccountRecord) => void;
 }
 
 export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
   accounts,
   setAccounts,
-  currentRole,
-  onSwitchRole,
+  currentUser,
+  onSwitchAccount,
 }) => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [filterRole, setFilterRole] = useState<string>('all');
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   // Form state
   const [formUsername, setFormUsername] = useState<string>('');
+  const [formPassword, setFormPassword] = useState<string>('');
+  const [showFormPassword, setShowFormPassword] = useState<boolean>(false);
   const [formFullName, setFormFullName] = useState<string>('');
   const [formRole, setFormRole] = useState<UserRole>('staff');
-  const [formRoleLabel, setFormRoleLabel] = useState<string>('เจ้าหน้าที่งานแผนงาน');
+  const [formRoleLabel, setFormRoleLabel] = useState<string>(ROLE_META.staff.label);
   const [formDept, setFormDept] = useState<string>('งานแผนงานและงบประมาณ');
   const [formEmail, setFormEmail] = useState<string>('');
   const [formPhone, setFormPhone] = useState<string>('');
   const [formStatus, setFormStatus] = useState<'ปกติ' | 'ระงับการใช้งาน'>('ปกติ');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const filteredAccounts = accounts.filter((acc) => {
-    const matchSearch = 
-      acc.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      acc.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      acc.departmentOrClub.toLowerCase().includes(searchTerm.toLowerCase());
+    const q = searchTerm.toLowerCase();
+    const matchSearch =
+      acc.fullName.toLowerCase().includes(q) ||
+      acc.username.toLowerCase().includes(q) ||
+      acc.departmentOrClub.toLowerCase().includes(q) ||
+      acc.email.toLowerCase().includes(q);
     const matchRole = filterRole === 'all' || acc.role === filterRole;
     return matchSearch && matchRole;
   });
 
+  const notifyStatus = (msg: string) => {
+    setStatusMessage(msg);
+    setTimeout(() => setStatusMessage(null), 4000);
+  };
+
   const handleOpenAdd = () => {
     setEditingId(null);
+    setFormError(null);
     setFormUsername('');
+    setFormPassword('123456');
+    setShowFormPassword(false);
     setFormFullName('');
     setFormRole('staff');
-    setFormRoleLabel('เจ้าหน้าที่งานแผนงาน');
-    setFormDept('งานแผนงานและงบประมาณ');
+    setFormRoleLabel(ROLE_META.staff.label);
+    setFormDept('งานแผนงานและงบประมาณ วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง');
     setFormEmail('');
     setFormPhone('');
     setFormStatus('ปกติ');
@@ -76,7 +87,10 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
 
   const handleOpenEdit = (acc: SystemAccountRecord) => {
     setEditingId(acc.id);
+    setFormError(null);
     setFormUsername(acc.username);
+    setFormPassword('');
+    setShowFormPassword(false);
     setFormFullName(acc.fullName);
     setFormRole(acc.role);
     setFormRoleLabel(acc.roleLabel);
@@ -87,84 +101,90 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
     setIsModalOpen(true);
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm('คุณต้องการลบบัญชีผู้ใช้นี้ออกจากระบบใช่หรือไม่?')) {
-      setAccounts((prev) => prev.filter((a) => a.id !== id));
-    }
+  const handleConfirmDelete = (id: string) => {
+    if (id === currentUser.id) return;
+    setAccounts((prev) => prev.filter((a) => a.id !== id));
+    setConfirmDeleteId(null);
+    notifyStatus('ลบบัญชีผู้ใช้งานออกจากระบบเรียบร้อยแล้ว');
   };
 
   const handleSaveAccount = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formUsername || !formFullName) {
-      alert('กรุณากรอกชื่อผู้ใช้และชื่อ-นามสกุลให้ครบถ้วน');
+    setFormError(null);
+
+    const trimmedUsername = formUsername.trim();
+    const trimmedFullName = formFullName.trim();
+    const trimmedPassword = formPassword.trim();
+
+    if (!trimmedUsername || !trimmedFullName) {
+      setFormError('กรุณากรอกชื่อผู้ใช้ (Username) และชื่อ-นามสกุลให้ครบถ้วน');
+      return;
+    }
+
+    const duplicate = accounts.find(
+      (a) => a.username.toLowerCase() === trimmedUsername.toLowerCase() && a.id !== editingId
+    );
+    if (duplicate) {
+      setFormError(`ชื่อผู้ใช้ "${trimmedUsername}" มีอยู่ในระบบแล้ว กรุณาใช้ชื่ออื่น`);
+      return;
+    }
+
+    if (!editingId && trimmedPassword.length < 4) {
+      setFormError('กรุณากำหนดรหัสผ่านเริ่มต้นอย่างน้อย 4 ตัวอักษร');
+      return;
+    }
+
+    if (editingId && trimmedPassword && trimmedPassword.length < 4) {
+      setFormError('หากต้องการเปลี่ยนรหัสผ่าน ต้องมีอย่างน้อย 4 ตัวอักษร');
       return;
     }
 
     if (editingId) {
-      // Edit
       setAccounts((prev) =>
         prev.map((acc) =>
           acc.id === editingId
             ? {
                 ...acc,
-                username: formUsername,
-                fullName: formFullName,
+                username: trimmedUsername,
+                password: trimmedPassword ? trimmedPassword : acc.password || '123456',
+                fullName: trimmedFullName,
                 role: formRole,
                 roleLabel: formRoleLabel,
-                departmentOrClub: formDept,
-                email: formEmail,
-                phone: formPhone,
+                departmentOrClub: formDept.trim() || '-',
+                email: formEmail.trim() || trimmedUsername,
+                phone: formPhone.trim() || '-',
                 status: formStatus,
               }
             : acc
         )
       );
+      notifyStatus(`บันทึกข้อมูลบัญชี "${trimmedFullName}" เรียบร้อยแล้ว`);
     } else {
-      // Add new
       const newAcc: SystemAccountRecord = {
         id: `acc-${Date.now()}`,
-        username: formUsername,
-        fullName: formFullName,
+        username: trimmedUsername,
+        password: trimmedPassword,
+        fullName: trimmedFullName,
         role: formRole,
         roleLabel: formRoleLabel,
-        departmentOrClub: formDept,
-        email: formEmail || `${formUsername}@taksin.ac.th`,
-        phone: formPhone || '080-000-0000',
+        departmentOrClub: formDept.trim() || 'วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง',
+        email: formEmail.trim() || trimmedUsername,
+        phone: formPhone.trim() || '-',
         status: formStatus,
-        lastLogin: new Date().toISOString().replace('T', ' ').substring(0, 16),
+        lastLogin: 'ยังไม่เคยเข้าสู่ระบบ',
       };
       setAccounts((prev) => [newAcc, ...prev]);
+      notifyStatus(`เพิ่มบัญชี "${trimmedFullName}" เรียบร้อยแล้ว สามารถใช้เข้าสู่ระบบได้ทันที`);
     }
 
     setIsModalOpen(false);
   };
 
-  const getRoleBadgeStyle = (role: UserRole) => {
-    switch (role) {
-      case 'admin1':
-        return 'bg-purple-100 text-purple-900 border-purple-300';
-      case 'admin2':
-        return 'bg-indigo-100 text-indigo-900 border-indigo-300';
-      case 'staff':
-        return 'bg-blue-100 text-blue-900 border-blue-300';
-      case 'advisor':
-        return 'bg-emerald-100 text-emerald-900 border-emerald-300';
-      case 'club_sec':
-        return 'bg-amber-100 text-amber-900 border-amber-300';
-      case 'student':
-        return 'bg-rose-100 text-rose-900 border-rose-300';
-      case 'college':
-        return 'bg-cyan-100 text-cyan-900 border-cyan-300';
-      case 'evaluator':
-        return 'bg-orange-100 text-orange-900 border-orange-300';
-      default:
-        return 'bg-slate-100 text-slate-800 border-slate-300';
-    }
-  };
+  const activeCount = accounts.filter((a) => a.status === 'ปกติ').length;
+  const suspendedCount = accounts.filter((a) => a.status === 'ระงับการใช้งาน').length;
 
   return (
     <div className="space-y-6 font-['Prompt',sans-serif]">
-      
       {/* Header Banner */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -176,7 +196,7 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
             ทำเนียบผู้ใช้งานและสิทธิ์การเข้าถึงระบบ (Account & Role Control)
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            รองรับการกำหนดสิทธิ์ แอดมิน 1, แอดมิน 2, เจ้าหน้าที่งาน, ครูที่ปรึกษา, นักเรียน/นักศึกษา, เลขานุการชมรม, สถานศึกษา และคณะกรรมการประเมิน
+            สร้างบัญชี รีเซ็ตรหัสผ่าน ระงับการใช้งาน หรือสลับเข้าใช้งานในนามผู้ใช้อื่นได้ทันที (ผู้ใช้งานทั้งหมด {accounts.length} บัญชี • ปกติ {activeCount} • ระงับ {suspendedCount})
           </p>
         </div>
 
@@ -189,13 +209,20 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
         </button>
       </div>
 
+      {statusMessage && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs sm:text-sm flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{statusMessage}</span>
+        </div>
+      )}
+
       {/* Filter and Search Bar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="relative w-full md:w-80">
           <Search className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
           <input
             type="text"
-            placeholder="ค้นหาชื่อ, อีเมล หรือสังกัด..."
+            placeholder="ค้นหาชื่อ, Username, อีเมล หรือสังกัด..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20"
@@ -231,57 +258,123 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
                 <th className="p-3.5 pl-5 font-bold">ชื่อ-นามสกุล / Username</th>
                 <th className="p-3.5 font-bold">สิทธิ์ใช้งาน (Role)</th>
                 <th className="p-3.5 font-bold">สังกัด / ชมรม</th>
-                <th className="p-3.5 font-bold">ติดต่อ</th>
+                <th className="p-3.5 font-bold">เข้าสู่ระบบล่าสุด</th>
                 <th className="p-3.5 font-bold">สถานะ</th>
                 <th className="p-3.5 pr-5 text-right font-bold">จัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredAccounts.map((acc) => (
-                <tr key={acc.id} className="hover:bg-slate-50/80 transition">
-                  <td className="p-3.5 pl-5">
-                    <div className="font-bold text-slate-900">{acc.fullName}</div>
-                    <div className="font-mono text-[11px] text-blue-800">{acc.username}</div>
-                  </td>
-                  <td className="p-3.5">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${getRoleBadgeStyle(acc.role)}`}>
-                      <Shield className="w-3.5 h-3.5" />
-                      <span>{acc.roleLabel}</span>
-                    </span>
-                  </td>
-                  <td className="p-3.5 text-slate-700 max-w-xs truncate">
-                    {acc.departmentOrClub}
-                  </td>
-                  <td className="p-3.5 text-slate-600 font-mono text-xs">
-                    <div>{acc.phone}</div>
-                    <div className="text-[11px] text-slate-400">{acc.email}</div>
-                  </td>
-                  <td className="p-3.5">
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                      acc.status === 'ปกติ' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                    }`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${acc.status === 'ปกติ' ? 'bg-emerald-600' : 'bg-rose-600'}`}></span>
-                      <span>{acc.status}</span>
-                    </span>
-                  </td>
-                  <td className="p-3.5 pr-5 text-right space-x-2">
-                    <button
-                      onClick={() => handleOpenEdit(acc)}
-                      className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-lg text-xs font-semibold border border-amber-300 transition cursor-pointer"
-                      title="แก้ไขข้อมูล"
-                    >
-                      แก้ไข
-                    </button>
-                    <button
-                      onClick={() => handleDelete(acc.id)}
-                      className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-800 rounded-lg text-xs font-semibold border border-rose-300 transition cursor-pointer"
-                      title="ลบบัญชี"
-                    >
-                      ลบ
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {filteredAccounts.map((acc) => {
+                const isSelf = acc.id === currentUser.id;
+                const meta = ROLE_META[acc.role];
+
+                return (
+                  <tr
+                    key={acc.id}
+                    className={`transition ${isSelf ? 'bg-blue-50/40' : 'hover:bg-slate-50/80'}`}
+                  >
+                    <td className="p-3.5 pl-5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-slate-900">{acc.fullName}</span>
+                        {isSelf && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 font-bold border border-blue-300">
+                            กำลังใช้งานอยู่
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-mono text-[11px] text-blue-800">{acc.username}</div>
+                      <div className="font-mono text-[10px] text-slate-400">
+                        รหัสผ่าน: {acc.password || '123456'}
+                      </div>
+                    </td>
+                    <td className="p-3.5">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${
+                          meta?.badgeStyle || 'bg-slate-100 text-slate-800 border-slate-300'
+                        }`}
+                      >
+                        <Shield className="w-3.5 h-3.5" />
+                        <span>{acc.roleLabel}</span>
+                      </span>
+                    </td>
+                    <td className="p-3.5 text-slate-700 max-w-xs truncate" title={acc.departmentOrClub}>
+                      {acc.departmentOrClub}
+                    </td>
+                    <td className="p-3.5 text-slate-600 font-mono text-xs whitespace-nowrap">
+                      <div>{acc.lastLogin}</div>
+                      <div className="text-[11px] text-slate-400">{acc.phone}</div>
+                    </td>
+                    <td className="p-3.5">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          acc.status === 'ปกติ'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-rose-100 text-rose-800'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            acc.status === 'ปกติ' ? 'bg-emerald-600' : 'bg-rose-600'
+                          }`}
+                        />
+                        <span>{acc.status}</span>
+                      </span>
+                    </td>
+                    <td className="p-3.5 pr-5 text-right whitespace-nowrap space-x-1.5">
+                      {!isSelf && acc.status === 'ปกติ' && (
+                        <button
+                          type="button"
+                          onClick={() => onSwitchAccount(acc)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-900 rounded-lg text-xs font-semibold border border-blue-300 transition cursor-pointer"
+                          title="เข้าใช้งานระบบด้วยบัญชีนี้"
+                        >
+                          <LogIn className="w-3 h-3" />
+                          <span>สลับใช้งาน</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(acc)}
+                        className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-lg text-xs font-semibold border border-amber-300 transition cursor-pointer"
+                        title="แก้ไขข้อมูล / รีเซ็ตรหัสผ่าน"
+                      >
+                        แก้ไข / รหัสผ่าน
+                      </button>
+
+                      {!isSelf && (
+                        confirmDeleteId === acc.id ? (
+                          <span className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleConfirmDelete(acc.id)}
+                              className="px-2 py-1 bg-rose-600 text-white rounded-lg text-xs font-bold hover:bg-rose-700 cursor-pointer"
+                            >
+                              ยืนยันลบ
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="px-2 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium hover:bg-slate-200 cursor-pointer"
+                            >
+                              ยกเลิก
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(acc.id)}
+                            className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-800 rounded-lg text-xs font-semibold border border-rose-300 transition cursor-pointer"
+                            title="ลบบัญชี"
+                          >
+                            ลบ
+                          </button>
+                        )
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
               {filteredAccounts.length === 0 && (
                 <tr>
                   <td colSpan={6} className="p-8 text-center text-slate-400">
@@ -294,15 +387,34 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
         </div>
       </div>
 
+      {/* Role Permissions Summary Grid */}
+      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+        <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+          <KeyRound className="w-4 h-4 text-[#d97706]" />
+          <span>สรุปขอบเขตสิทธิ์การใช้งานแยกตามบทบาท</span>
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          {Object.values(ROLE_META).map((item) => (
+            <div key={item.role} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+              <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded border ${item.badgeStyle}`}>
+                {item.shortLabel}
+              </span>
+              <p className="text-slate-600 text-[11px] leading-relaxed pt-1">{item.description}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Add / Edit Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
             <div className="bg-[#0d2850] text-white p-4 px-6 flex items-center justify-between border-b-2 border-[#d97706]">
               <h3 className="font-bold text-base">
-                {editingId ? 'แก้ไขข้อมูลบัญชีผู้ใช้งาน' : 'เพิ่มบัญชีผู้ใช้งานใหม่'}
+                {editingId ? 'แก้ไขข้อมูล & รีเซ็ตรหัสผ่านบัญชี' : 'เพิ่มบัญชีผู้ใช้งานใหม่'}
               </h3>
               <button
+                type="button"
                 onClick={() => setIsModalOpen(false)}
                 className="p-1.5 text-slate-300 hover:text-white rounded-lg transition cursor-pointer"
               >
@@ -311,12 +423,19 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
             </div>
 
             <form onSubmit={handleSaveAccount} className="p-6 space-y-4 text-xs sm:text-sm">
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">ชื่อ-นามสกุล *</label>
                 <input
                   type="text"
                   required
-                  placeholder="เช่น ดร.สมชาย ใจดี"
+                  placeholder="เช่น นางสาวปิยมาศ ธรรมหลวง หรือ ดร.สมชาย ใจดี"
                   value={formFullName}
                   onChange={(e) => setFormFullName(e.target.value)}
                   className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 focus:ring-2 focus:ring-blue-500/20"
@@ -325,11 +444,13 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">ชื่อผู้ใช้ (Username) *</label>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    ชื่อผู้ใช้ (Username) *
+                  </label>
                   <input
                     type="text"
                     required
-                    placeholder="เช่น admin1@ovec.go.th"
+                    placeholder="เช่น teacher01@taksin.ac.th"
                     value={formUsername}
                     onChange={(e) => setFormUsername(e.target.value)}
                     className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 font-mono text-xs"
@@ -337,20 +458,38 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
                 </div>
 
                 <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    {editingId ? 'รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)' : 'รหัสผ่านเริ่มต้น *'}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showFormPassword ? 'text' : 'password'}
+                      required={!editingId}
+                      placeholder={editingId ? 'กรอกเพื่อรีเซ็ตรหัสผ่าน' : 'อย่างน้อย 4 ตัวอักษร'}
+                      value={formPassword}
+                      onChange={(e) => setFormPassword(e.target.value)}
+                      className="w-full p-2.5 pr-9 border border-slate-300 rounded-xl bg-slate-50 font-mono text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowFormPassword((prev) => !prev)}
+                      className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      {showFormPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
                   <label className="block font-semibold text-slate-700 mb-1">ระดับสิทธิ์ (Role) *</label>
                   <select
                     value={formRole}
                     onChange={(e) => {
                       const r = e.target.value as UserRole;
                       setFormRole(r);
-                      if (r === 'admin1') setFormRoleLabel('แอดมิน 1 (ผู้ดูแลระบบสูงสุด)');
-                      else if (r === 'admin2') setFormRoleLabel('แอดมิน 2 (ผู้ดูแลระบบรอง)');
-                      else if (r === 'staff') setFormRoleLabel('เจ้าหน้าที่งานแผนงาน');
-                      else if (r === 'advisor') setFormRoleLabel('ครูที่ปรึกษาชมรม');
-                      else if (r === 'club_sec') setFormRoleLabel('เลขาธิการชมรม');
-                      else if (r === 'student') setFormRoleLabel('นักเรียน/นักศึกษา');
-                      else if (r === 'college') setFormRoleLabel('ผู้รับผิดชอบสถานศึกษา');
-                      else if (r === 'evaluator') setFormRoleLabel('คณะกรรมการประเมิน');
+                      setFormRoleLabel(ROLE_META[r].label);
                     }}
                     className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 font-semibold text-blue-900 cursor-pointer"
                   >
@@ -362,6 +501,18 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
                     <option value="student">นักเรียน/นักศึกษา</option>
                     <option value="college">สถานศึกษา (วทอ.ตากสิน)</option>
                     <option value="evaluator">คณะกรรมการประเมิน</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">สถานะบัญชี</label>
+                  <select
+                    value={formStatus}
+                    onChange={(e) => setFormStatus(e.target.value as 'ปกติ' | 'ระงับการใช้งาน')}
+                    className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 cursor-pointer"
+                  >
+                    <option value="ปกติ">ปกติ (ใช้งานได้)</option>
+                    <option value="ระงับการใช้งาน">ระงับการใช้งาน</option>
                   </select>
                 </div>
               </div>
@@ -401,18 +552,6 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">สถานะบัญชี</label>
-                <select
-                  value={formStatus}
-                  onChange={(e) => setFormStatus(e.target.value as any)}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 cursor-pointer"
-                >
-                  <option value="ปกติ">ปกติ (ใช้งานได้)</option>
-                  <option value="ระงับการใช้งาน">ระงับการใช้งาน</option>
-                </select>
-              </div>
-
               <div className="pt-4 flex items-center justify-end gap-3">
                 <button
                   type="button"
@@ -432,7 +571,6 @@ export const SystemAccountsView: React.FC<SystemAccountsViewProps> = ({
           </div>
         </div>
       )}
-
     </div>
   );
 };

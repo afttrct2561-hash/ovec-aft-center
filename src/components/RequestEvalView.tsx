@@ -15,7 +15,7 @@ import {
   Eye,
   X
 } from 'lucide-react';
-import { EvaluationRequest } from '../types';
+import { EvaluationRequest, SystemAccountRecord } from '../types';
 
 interface RequestEvalViewProps {
   evaluationRequests: EvaluationRequest[];
@@ -24,6 +24,7 @@ interface RequestEvalViewProps {
   projectsCount: number;
   onOpenPrintSAR?: () => void;
   onNavigateEvaluator?: () => void;
+  currentUser: SystemAccountRecord;
 }
 
 export const RequestEvalView: React.FC<RequestEvalViewProps> = ({
@@ -32,7 +33,7 @@ export const RequestEvalView: React.FC<RequestEvalViewProps> = ({
   uploadedFilesCount,
   projectsCount,
   onOpenPrintSAR,
-  onNavigateEvaluator,
+  currentUser,
 }) => {
   // Evaluation level selector
   const [level, setLevel] = useState<'ระดับจังหวัด' | 'ระดับภาค' | 'ระดับชาติ'>('ระดับจังหวัด');
@@ -71,7 +72,7 @@ export const RequestEvalView: React.FC<RequestEvalViewProps> = ({
       evaluationLevel: level,
       category: collegeSize,
       collegeName: 'วิทยาลัยเทคโนโลยีและอาชีวศึกษาตากสินระยอง',
-      submittedBy: 'นางสาวปิยมาศ ธรรมหลวง (aft@C53948062)',
+      submittedBy: `${currentUser.fullName} (${currentUser.username})`,
       submissionDate: new Date().toISOString().split('T')[0],
       status: 'ยื่นคำขอแล้ว',
       criteriaScores: { c1, c2, c3, c4, c5 },
@@ -166,7 +167,7 @@ export const RequestEvalView: React.FC<RequestEvalViewProps> = ({
               <input
                 type="text"
                 disabled
-                value="aft@C53948062 (นางสาวปิยมาศ ธรรมหลวง)"
+                value={`${currentUser.username} (${currentUser.fullName})`}
                 className="w-full bg-slate-100 border border-slate-300 rounded-lg p-2.5 text-slate-700 font-mono text-xs cursor-not-allowed"
               />
             </div>

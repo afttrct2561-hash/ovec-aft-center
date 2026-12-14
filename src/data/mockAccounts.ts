@@ -9,6 +9,7 @@ export const INITIAL_SYSTEM_ACCOUNTS: SystemAccountRecord[] = [
   {
     id: 'acc-01',
     username: 'admin1@ovec.go.th',
+    password: 'admin2569',
     fullName: 'ดร.สมชาย ใจดี (แอดมิน 1)',
     role: 'admin1',
     roleLabel: 'แอดมิน 1 (ผู้ดูแลระบบสูงสุด)',
@@ -21,6 +22,7 @@ export const INITIAL_SYSTEM_ACCOUNTS: SystemAccountRecord[] = [
   {
     id: 'acc-02',
     username: 'admin2@ovec.go.th',
+    password: 'admin2569',
     fullName: 'นายวิชัย มั่นคง (แอดมิน 2)',
     role: 'admin2',
     roleLabel: 'แอดมิน 2 (ผู้ดูแลระบบรอง)',
@@ -33,6 +35,7 @@ export const INITIAL_SYSTEM_ACCOUNTS: SystemAccountRecord[] = [
   {
     id: 'acc-03',
     username: 'staff@taksin.ac.th',
+    password: '123456',
     fullName: 'นางสาวปิยมาศ ธรรมหลวง',
     role: 'staff',
     roleLabel: 'เจ้าหน้าที่งานแผนงาน',
@@ -45,6 +48,7 @@ export const INITIAL_SYSTEM_ACCOUNTS: SystemAccountRecord[] = [
   {
     id: 'acc-04',
     username: 'advisor.auto@taksin.ac.th',
+    password: '123456',
     fullName: 'นายประดิษฐ์ ช่างกล',
     role: 'advisor',
     roleLabel: 'ครูที่ปรึกษาชมรม',
@@ -57,6 +61,7 @@ export const INITIAL_SYSTEM_ACCOUNTS: SystemAccountRecord[] = [
   {
     id: 'acc-05',
     username: 'sec.auto@taksin.ac.th',
+    password: '123456',
     fullName: 'นายกิตติศักดิ์ เรืองเดช',
     role: 'club_sec',
     roleLabel: 'เลขาธิการชมรมวิชาชีพ',
@@ -69,6 +74,7 @@ export const INITIAL_SYSTEM_ACCOUNTS: SystemAccountRecord[] = [
   {
     id: 'acc-06',
     username: 'student.aft@taksin.ac.th',
+    password: '123456',
     fullName: 'นางสาวณัฐชา ศรีสุวรรณ',
     role: 'student',
     roleLabel: 'นักเรียน/นักศึกษา สมาชิก อวท.',
@@ -81,6 +87,7 @@ export const INITIAL_SYSTEM_ACCOUNTS: SystemAccountRecord[] = [
   {
     id: 'acc-07',
     username: 'aft@C53948062',
+    password: '123456',
     fullName: 'วทอ.ตากสินระยอง (สถานศึกษา)',
     role: 'college',
     roleLabel: 'ผู้รับผิดชอบหน่วย อวท. ระดับสถานศึกษา',
@@ -93,6 +100,7 @@ export const INITIAL_SYSTEM_ACCOUNTS: SystemAccountRecord[] = [
   {
     id: 'acc-08',
     username: 'evaluator@ovec.go.th',
+    password: '123456',
     fullName: 'ดร.สมพร ศรีอาชีวะ',
     role: 'evaluator',
     roleLabel: 'คณะกรรมการประเมิน สอศ.',

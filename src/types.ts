@@ -11,6 +11,7 @@ export type UserRole =
 export interface SystemAccountRecord {
   id: string;
   username: string;
+  password?: string;
   fullName: string;
   role: UserRole;
   roleLabel: string;
